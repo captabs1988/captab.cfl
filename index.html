@@ -45,7 +45,27 @@ form button{flex:none}
 .ghost{position:fixed;z-index:20;pointer-events:none;box-shadow:0 8px 24px #0006;margin:0}
 #drops{position:fixed;z-index:10;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
 #drops div{flex:1;min-height:56px;display:grid;place-items:center;border:2px dashed var(--soft);border-radius:10px;font-weight:600}
-main>h2{font-size:15px;margin:18px 2px 8px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav div{max-width:1200px;margin:auto;display:flex;padding:0 12px}
+nav button{flex:1;border:0;border-radius:0;border-bottom:4px solid transparent;background:none;color:var(--soft)}
+nav button[aria-selected=true]{border-color:var(--red);color:var(--ink)}
+#panelB{padding-bottom:90px}
+#library{display:grid;gap:6px 10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+#library h3{grid-column:1/-1;margin:14px 2px 2px;font-size:15px}
+.pick{display:flex;align-items:center;gap:10px;text-align:left;font-weight:400;padding:8px 10px;background:var(--panel);border:2px solid transparent;border-radius:10px}
+.pick>div{flex:1;line-height:1.3}
+.pick .small{overflow-wrap:anywhere}
+.tick{flex:none;width:24px;height:24px;border:2px solid var(--soft);border-radius:6px;display:grid;place-items:center}
+.tick svg{visibility:hidden}
+.pick[aria-checked=true]{border-color:var(--red)}
+.pick[aria-checked=true] .tick{background:var(--red);border-color:var(--red);color:#fff}
+.pick[aria-checked=true] .tick svg{visibility:visible}
+.tag{color:var(--due);font-weight:700}
+#bar{position:fixed;z-index:9;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+#bar .two{max-width:720px;margin:6px auto 0}
+#bar p{margin:0 auto;max-width:720px;font-size:14px}
+.main{background:var(--red);border-color:var(--red);color:#fff}
+main>h2,#panelA>h2{font-size:15px;margin:18px 2px 8px}
 #temps>button{border:1px dashed var(--soft);color:var(--soft);min-height:64px;padding:0}
 .findhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 #finder .findhead h2{margin:0}
@@ -81,6 +101,7 @@ footer{padding:14px 4px;font-size:13px;color:var(--soft)}
   <button id="addlink" aria-label="Add a stop from a link" title="Add a stop from a link"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></button>
   <button id="refresh">Refresh</button>
 </div></header>
+<nav><div role="tablist"><button role="tab" id="tabA" aria-controls="panelA">A: Groups</button><button role="tab" id="tabB" aria-controls="panelB">B: Stops</button></div></nav>
 <main>
   <section id="finder" hidden>
     <div class="findhead"><h2 id="ftitle">Add a stop</h2><button id="close">Close</button></div>
@@ -89,14 +110,21 @@ footer{padding:14px 4px;font-size:13px;color:var(--soft)}
     <p id="msg" role="status" hidden></p>
     <div id="results"></div>
   </section>
+  <section id="panelA" role="tabpanel" aria-labelledby="tabA">
   <div id="board"></div>
   <h2>Temporary stops (clear after 48 hours)</h2>
   <div id="temps" class="boxes"></div>
   <div class="two" style="margin-top:18px"><button id="backup">Copy backup</button><button id="restore">Restore backup</button></div>
-  <footer>Tap a box to choose buses, copy, move or remove it. Hold and drag to group. Minutes to each bus: <b>bold</b> is live, grey is from the timetable. Powered by TfL Open Data.</footer>
+  <footer>Tap a box to choose buses, copy, move or remove it. Hold and drag to rearrange. Minutes to each bus: <b>bold</b> is live, grey is from the timetable. Powered by TfL Open Data.</footer>
+  </section>
+  <section id="panelB" role="tabpanel" aria-labelledby="tabB" hidden>
+    <p class="small" id="hint"></p>
+    <div id="library"></div>
+  </section>
 </main>
+<div id="bar" hidden><p id="count" role="status"></p><div class="two"><button id="make" class="main">New group</button><button id="join">Add to group</button><button id="forget">Delete</button></div></div>
 <dialog id="sheet"></dialog>
-<div id="drops" hidden><div data-drop="new">New group</div><div data-drop="loose">No group</div></div>
+<div id="drops" hidden><div data-drop="new">New group</div><div data-drop="out">Remove</div></div>
 <div id="toast" role="status" hidden></div>
 <script>
 {
@@ -112,6 +140,39 @@ const FIRST = [
   {name: '1', boxes: [
     {id: '490018823W', name: 'Turner Close', letter: '', towards: 'Uxbridge', lat: 51.53503, lon: -0.4408, hide: []},
     {id: '490009070S', name: 'Lees Road', letter: 'CC', towards: 'Stockley Park, Heathrow Or Hayes', lat: 51.52518, lon: -0.4494, hide: ['U4', '695']}
+  ]}
+];
+// Panel B: the stops to pick from. Stops added on a phone are kept on that phone.
+const LIBRARY = [
+  {area: 'Hillingdon', stops: [
+    {id: '490018823W', name: 'Turner Close', letter: '', towards: 'Uxbridge', lat: 51.53503, lon: -0.4408, routes: 'U7'},
+    {id: '490009070S', name: 'Lees Road', letter: 'CC', towards: 'Stockley Park, Heathrow Or Hayes', lat: 51.52518, lon: -0.4494, routes: '695 A10 U4 U7'},
+    {id: '490007815N1', name: 'Lees Road', letter: 'CF', towards: 'Hillingdon Hospital Or Uxbridge', lat: 51.52597, lon: -0.45066, routes: '695 A10 U4 U7'},
+    {id: '490009069E', name: 'Hillingdon Heath / Lees Road', letter: 'UF', towards: 'Hayes End', lat: 51.52992, lon: -0.44676, routes: '278 427 697 698 N207 SL8'},
+    {id: '490010252E', name: 'New Road', letter: 'XT', towards: 'Hayes End Or Charville Lane', lat: 51.52596, lon: -0.43971, routes: 'H98 U7'},
+    {id: '490010252S', name: 'New Road', letter: 'XK', towards: 'Kingsway Or Uxbridge', lat: 51.52607, lon: -0.43912, routes: 'H98 U7'},
+    {id: '490014426W', name: 'West Drayton Road', letter: 'XJ', towards: 'Hillingdon Or Uxbridge', lat: 51.52688, lon: -0.43973, routes: '278 427 697 698 N207'},
+    {id: '490008117E', name: 'Hewens Road', letter: 'XA', towards: 'Hayes Or Southall', lat: 51.52704, lon: -0.43911, routes: '278 427 697 698 N207'}
+  ]},
+  {area: 'Hayes', stops: [
+    {id: '490008962F', name: 'Uxbridge County Court', letter: 'F', towards: 'Hillingdon Or Uxbridge', lat: 51.5224, lon: -0.42079, routes: '278 427 697 698 H98 N207 SL8'},
+    {id: '490015587E', name: 'Uxbridge County Court', letter: 'FF', towards: 'Charville Lane Or Yeading', lat: 51.52216, lon: -0.4202, routes: '90 195 696 U7'},
+    {id: '490013979Q', name: 'Hayes / The Grapes', letter: 'Q', towards: 'Hayes Town', lat: 51.51825, lon: -0.40634, routes: '140 697 E6 N140 SL9'},
+    {id: '490014746R', name: 'Hayes / The Grapes', letter: 'R', towards: 'Southall', lat: 51.51769, lon: -0.4045, routes: '427 N207 SL8'},
+    {id: '490000828Y', name: 'Hayes Town Centre', letter: 'D', towards: 'Harlington, Prologis Park Or Southall', lat: 51.50654, lon: -0.41886, routes: '90 140 195 278 350 696 698 E6 H98 N140 SL9 U4'},
+    {id: '490000828Z', name: 'Hayes Town Centre', letter: 'P', towards: 'Hayes End, Yeading Or Hillingdon Hospital', lat: 51.50681, lon: -0.41909, routes: '90 140 195 278 350 696 698 E6 H98 N140 SL9 U4'}
+  ]},
+  {area: 'Heathrow', stops: [
+    {id: '490010377F', name: 'Hatton Road North', letter: 'K', towards: 'Hatton Cross', lat: 51.47951, lon: -0.43179, routes: '90 285 423'},
+    {id: '490000103C', name: 'Hatton Cross Station', letter: 'C', towards: 'Kingston Or Feltham', lat: 51.4668, lon: -0.42338, routes: '90 285 490 SL7'},
+    {id: '490000103F', name: 'Hatton Cross Station', letter: 'E', towards: 'Heathrow Or Northolt', lat: 51.46733, lon: -0.42285, routes: '90 285 423 H25 H26 SL7'},
+    {id: '4900801619', name: 'Heathrow Central Bus Station', letter: '19', towards: 'Kingston Or Harrow', lat: 51.47137, lon: -0.45346, routes: '105 111 278 285 N9 N140 SL7 SL9'},
+    {id: '490008016S', name: 'Heathrow Central Bus Station', letter: '', towards: 'Heathrow (buses arriving)', lat: 51.47154, lon: -0.45259, routes: '105 111 278 285 A10 N140 SL7 SL9 U3'}
+  ]},
+  {area: 'Kingston and Teddington', stops: [
+    {id: '490003909N', name: 'Kingston / Wood Street', letter: 'N', towards: 'Surbiton Or New Malden', lat: 51.41155, lon: -0.30583, routes: '111 216 281 285 411 481 SL7'},
+    {id: '490003909P1', name: 'Kingston / Wood Street', letter: 'P1', towards: 'Teddington', lat: 51.41139, lon: -0.30559, routes: '281 285 481 SL7'},
+    {id: '490004377E', name: 'Teddington / Broad Street', letter: 'E', towards: 'Kingston Or Twickenham', lat: 51.42607, lon: -0.33686, routes: '33 281 285 481 681 N33 R68 SL7'}
   ]}
 ];
 // England bank holidays (buses run a Sunday timetable). Add new years here.
@@ -132,20 +193,36 @@ function cleanBox(b) {
   const box = {uid: 'b' + nextId++, id: b.id, name: text(b.name, 80) || 'Bus stop', letter: text(b.letter, 5), towards: text(b.towards, 160),
     hide: Array.isArray(b.hide) ? b.hide.filter(x => typeof x === 'string').slice(0, 60) : null};
   if (Number.isFinite(b.lat) && Number.isFinite(b.lon)) { box.lat = b.lat; box.lon = b.lon; }
+  const r = typeof b.routes === 'string' ? b.routes.split(' ') : b.routes;
+  if (Array.isArray(r)) box.routes = r.filter(x => /^\w{1,5}$/.test(x)).slice(0, 60);
   if (Number.isFinite(b.until)) box.until = b.until;
   return box;
 }
-const cleanGroups = list => (Array.isArray(list) ? list : []).map(g => ({gid: 'g' + nextId++, name: text(g?.name, 4), loose: !!g?.loose,
+const cleanGroups = list => (Array.isArray(list) ? list : []).map(g => ({gid: 'g' + nextId++, name: text(g?.name, 4), ...(g?.loose && {loose: true}),
   boxes: (Array.isArray(g?.boxes) ? g.boxes : []).map(cleanBox).filter(Boolean)})).filter(g => g.boxes.length);
 const cleanTemps = list => (Array.isArray(list) ? list : []).map(cleanBox).filter(b => b?.until).slice(0, TEMP_SLOTS);
 const stored = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 
-let groups = cleanGroups(stored(BOARD) || FIRST);   // boxes with no group sit in one entry marked "loose"
+const MINE = 'my-bus-board-stops-b', BUILT_IN = LIBRARY.flatMap(a => a.stops.map(cleanBox));
+const cleanAdded = list => (Array.isArray(list) ? list : []).map(cleanBox).filter(Boolean).map(({until, hide, ...b}) => b);
+const cleanGone = list => (Array.isArray(list) ? list : []).filter(x => typeof x === 'string');
+let added = cleanAdded(stored(MINE)?.added), gone = cleanGone(stored(MINE)?.gone);   // this phone's changes to panel B
+let picked = new Set(), joining = null;       // ticked stops, and the group they are for
+let groups = cleanGroups(stored(BOARD) || FIRST);
 let temps = cleanTemps(stored(KEY));
 let stops = [];               // every stop on the page, once each
+function library() { return [...BUILT_IN.filter(b => !gone.includes(b.id)), ...added]; }
+function keep(b) {            // put a stop in panel B
+  if (gone.includes(b.id)) gone = gone.filter(x => x !== b.id);
+  else if (!library().some(x => x.id === b.id)) { const {until, hide, uid, ...rest} = b; added.push(cleanBox({...rest, hide: null})); }
+}
+const routesOf = id => [...new Set([...(library().find(b => b.id === id)?.routes || []), ...(tables[id]?.lines || []), ...Object.keys(tables[id]?.routes || {}), ...(live[id]?.buses || []).map(b => b.route)])]
+  .sort((a, b) => a.localeCompare(b, 'en', {numeric: true}));
 function sync() {
   temps = temps.filter(t => t.until > Date.now());
-  groups = groups.filter(g => g.boxes.length);
+  // every stop on the board is in panel B too; boxes with no group (older versions) now live only there
+  for (const b of groups.flatMap(g => g.boxes)) if (!library().some(x => x.id === b.id)) keep(b);
+  groups = groups.filter(g => g.boxes.length && !g.loose);
   stops = [...new Map([...groups.flatMap(g => g.boxes), ...temps].map(s => [s.id, s])).values()];
 }
 sync();
@@ -153,7 +230,7 @@ const live = {};              // stop id -> {buses, ok, at}
 let busy = false, findNo = 0;
 
 function save() {
-  try { localStorage.setItem(BOARD, JSON.stringify(groups)); localStorage.setItem(KEY, JSON.stringify(temps)); }
+  try { localStorage.setItem(BOARD, JSON.stringify(groups)); localStorage.setItem(KEY, JSON.stringify(temps)); localStorage.setItem(MINE, JSON.stringify({added, gone})); }
   catch { toast('This browser is not saving your stops. Turn off private browsing.'); }
 }
 let toastTimer;
@@ -165,9 +242,9 @@ function toast(message, undo) {
 }
 // Make a change, save it, and offer Undo when a message is given.
 function change(work, message) {
-  const before = JSON.stringify({groups, temps});
+  const before = JSON.stringify({groups, temps, added, gone});
   work(); sync(); save(); draw();
-  if (message) toast(message, () => { const b = JSON.parse(before); groups = cleanGroups(b.groups); temps = cleanTemps(b.temps); sync(); save(); draw(); refresh(); });
+  if (message) toast(message, () => { const b = JSON.parse(before); groups = cleanGroups(b.groups); temps = cleanTemps(b.temps); added = cleanAdded(b.added); gone = cleanGone(b.gone); sync(); save(); draw(); refresh(); });
 }
 const say = t => { $('msg').textContent = t; $('msg').hidden = !t; };
 
@@ -206,26 +283,26 @@ async function loadTables() {
   if (tableBusy) return;
   tableBusy = true;
   for (const id in tables) if (!stops.some(s => s.id === id)) delete tables[id];
+  const store = () => { try { localStorage.setItem(TKEY, JSON.stringify(tables)); } catch {} };
   for (const s of [...stops]) {
-    const old = tables[s.id];
-    if (old && Date.now() - old.at < (old.part ? DAY / 24 : 3 * DAY)) continue;
     try {
-      const info = await get(`${API}/StopPoint/${encodeURIComponent(s.id)}`);
-      const lines = (info.lineGroup || []).filter(g => g.naptanIdReference === s.id).flatMap(g => g.lineIdentifier);
-      const routes = {}; let part = false;
-      for (const line of new Set(lines)) {
+      let t = tables[s.id];
+      if (!t?.lines || Date.now() - t.at > 3 * DAY) {
+        const info = await get(`${API}/StopPoint/${encodeURIComponent(s.id)}`);
+        const lines = [...new Set((info.lineGroup || []).filter(g => g.naptanIdReference === s.id).flatMap(g => g.lineIdentifier.map(x => x.toUpperCase())))];
+        t = tables[s.id] = {at: Date.now(), lines, routes: {}, tried: {}};
+      }
+      const shown = r => [...groups.flatMap(g => g.boxes), ...temps].some(b => b.id === s.id && !b.hide?.includes(r));
+      for (const line of t.lines) {
+        if (t.routes[line] || !shown(line) || Date.now() - (t.tried[line] || 0) < DAY / 24) continue;
         try {
-          const r = await get(`${API}/Line/${encodeURIComponent(line)}/Timetable/${encodeURIComponent(s.id)}`);
-          const byName = {};
+          const r = await get(`${API}/Line/${encodeURIComponent(line.toLowerCase())}/Timetable/${encodeURIComponent(s.id)}`), byName = {};
           for (const route of r.timetable?.routes || []) for (const p of route.schedules || [])
             (byName[p.name] ||= []).push(...p.knownJourneys.map(j => j.hour * 60 + +j.minute));
-          routes[line.toUpperCase()] = Object.entries(byName).map(([name, t]) => ({name, t: [...new Set(t)].sort((a, b) => a - b)}));
-        } catch { part = true; if (old?.routes?.[line.toUpperCase()]) routes[line.toUpperCase()] = old.routes[line.toUpperCase()]; }
-        tables[s.id] = {at: Date.now(), part: true, routes: {...old?.routes, ...routes}};
-        draw(); await pause(3000);   // gentle on TfL's request limit
+          t.routes[line] = Object.entries(byName).map(([name, m]) => ({name, t: [...new Set(m)].sort((a, b) => a - b)}));
+        } catch (e) { if (!e.status) throw e; t.tried[line] = Date.now(); }   // TfL has none: try again in an hour. No signal: next refresh.
+        store(); draw(); await pause(3000);   // gentle on TfL's request limit
       }
-      tables[s.id] = {at: Date.now(), part, routes};
-      try { localStorage.setItem(TKEY, JSON.stringify(tables)); } catch {}
     } catch { /* tried again on the next refresh */ }
   }
   tableBusy = false; draw();
@@ -268,7 +345,7 @@ function tile(s) {
     if (d && !d.ok) card.append(el('p', 'warn', d.at ? `Not live since ${clock(d.at)}` : 'No live times'));
 
     const routes = {};        // route -> [{due, live}]
-    Object.keys(tables[s.id]?.routes || {}).forEach(r => routes[r] = []);
+    routesOf(s.id).forEach(r => routes[r] = []);
     (d?.buses || []).filter(b => b.due > now - 30000).forEach(b => (routes[b.route] ||= []).push({due: b.due, live: true}));
     const wanted = Object.entries(routes).filter(([r]) => !s.hide?.includes(r));
     let rows = wanted.map(([route, list]) => {
@@ -286,7 +363,7 @@ function tile(s) {
       const soon = rows.filter(r => r.list[0].m < FAR);
       rows = soon.length ? soon : rows.slice(0, 1);
     }
-    if (!rows.length) card.append(el('p', 'small', !d || tableBusy || !tables[s.id] ? 'Loading' : 'No buses listed'));
+    if (!rows.length) card.append(el('p', 'small', s.hide?.length && !wanted.length ? 'No buses chosen' : !d ? 'Loading' : 'No buses listed'));
     rows.forEach(({route, list}) => {
       const row = el('div', 'bus'), mins = el('span', 'mins');
       list.filter((b, n) => !n || b.m < FAR).forEach((b, n) => {
@@ -304,19 +381,19 @@ function draw() {
   const had = temps.length, focus = document.activeElement?.dataset;
   sync();
   if (temps.length < had) save();
-  const order = [...groups.filter(g => !g.loose), ...groups.filter(g => g.loose)];
-  $('board').replaceChildren(...order.map(g => {
+  $('board').replaceChildren(...groups.map(g => {
     const wrap = el('section', 'group'), head = el('button', 'gname'), boxes = el('div', 'boxes');
     wrap.dataset.gid = head.dataset.head = g.gid;
-    if (g.loose) { head.append('No group'); head.disabled = true; }
-    else { head.append(el('b', '', g.name || '?'), el('span', '', 'Rename or move')); head.setAttribute('aria-label', `Group ${g.name}: rename or move`); head.onclick = () => groupSheet(g.gid); }
+    head.append(el('b', '', g.name || '?'), el('span', '', 'Edit group')); head.setAttribute('aria-label', `Edit group ${g.name}`); head.onclick = () => groupSheet(g.gid);
     boxes.append(...g.boxes.map(tile)); wrap.append(head, boxes); return wrap;
   }));
-  if (!order.length) $('board').append(el('p', '', 'No boxes yet. Tap the link icon at the top to add your first stop.'));
+  if (!groups.length) $('board').append(el('p', '', 'No groups yet. Open panel B, tick some stops, then tap New group.'));
+  if (!$('panelB').hidden) drawLibrary();
   $('temps').replaceChildren(...temps.map(tile), ...Array.from({length: TEMP_SLOTS - temps.length}, () => {
     const b = el('button', '', '+ Add'); b.setAttribute('aria-label', 'Add a temporary stop'); b.onclick = () => openFinder(true); return b;
   }));
   if (focus?.uid) document.querySelector(`[data-uid="${focus.uid}"]`)?.focus({preventScroll: true});
+  if (focus?.pick) document.querySelector(`[data-pick="${focus.pick}"]`)?.focus({preventScroll: true});
   if (focus?.head) document.querySelector(`[data-head="${focus.head}"]`)?.focus({preventScroll: true});
 
   const states = stops.map(s => live[s.id]).filter(Boolean), good = states.filter(d => d.ok);
@@ -325,23 +402,82 @@ function draw() {
     : `Updated ${clock(Math.min(...good.map(d => d.at)))}` + (good.length < states.length ? ', some stops failed' : '');
 }
 
+// ---------- Panels ----------
+function open(panel) {
+  for (const p of ['A', 'B']) { $('panel' + p).hidden = p !== panel; $('tab' + p).setAttribute('aria-selected', p === panel); }
+  if (panel === 'A') { picked.clear(); joining = null; }
+  draw(); drawBar(); scrollTo(0, 0);
+}
+$('tabA').onclick = () => { closeFinder(); open('A'); };
+$('tabB').onclick = () => { closeFinder(); joining = null; open('B'); };
+
+const TICK = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg>';
+function drawLibrary() {
+  const row = s => {
+    const b = el('button', 'pick'), tick = el('span', 'tick'), info = el('div'), used = groups.filter(g => g.boxes.some(x => x.id === s.id)).map(g => g.name || '?');
+    b.dataset.pick = s.id; b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', picked.has(s.id));
+    tick.innerHTML = TICK; b.append(tick);
+    if (s.letter) b.append(el('span', 'letter', s.letter));
+    info.append(el('strong', '', s.name));
+    if (s.towards) info.append(el('div', 'small', 'to ' + s.towards.replace(/ Or /g, ' or ')));
+    const line = el('div', 'small', routesOf(s.id).join(', '));
+    if (used.length) line.append(' ', el('span', 'tag', `In ${used.join(', ')}`));
+    info.append(line); b.append(info);
+    b.onclick = () => { picked.has(s.id) ? picked.delete(s.id) : picked.add(s.id); b.setAttribute('aria-checked', picked.has(s.id)); drawBar(); };
+    return b;
+  };
+  const areas = LIBRARY.map(a => ({name: a.area, list: BUILT_IN.filter(b => a.stops.some(x => x.id === b.id) && !gone.includes(b.id))}));
+  if (added.length) areas.unshift({name: 'Added by you', list: added});
+  $('library').replaceChildren(...areas.filter(a => a.list.length).flatMap(a => [el('h3', '', a.name), ...a.list.map(row)]));
+  const g = groups.find(g => g.gid === joining);
+  $('hint').textContent = g ? `Tick the stops to add to group ${g.name}.` : 'Tick stops to make a group. Use the link icon at the top to add a new stop here.';
+}
+function drawBar() {
+  const n = picked.size, g = groups.find(g => g.gid === joining);
+  $('bar').hidden = $('panelB').hidden || !n;
+  $('count').textContent = `${n} stop${n === 1 ? '' : 's'} ticked`;
+  $('make').textContent = g ? `Add to ${g.name}` : 'New group';
+  $('join').hidden = !!g || !groups.length; $('forget').hidden = !!g;
+}
+const chosen = () => [...picked].map(id => library().find(s => s.id === id)).filter(Boolean).map(s => cleanBox({...s, hide: null}));   // in the order ticked
+function joinGroup(g) { sheet.close(); change(() => g.boxes.push(...chosen()), `Added to ${g.name}`); open('A'); refresh(); }
+$('make').onclick = () => {
+  const g = groups.find(g => g.gid === joining);
+  if (g) return joinGroup(g);
+  const form = el('form'), input = el('input'), ok = el('button', 'main', 'Create');
+  input.maxLength = 4; input.value = freeName(); input.autocomplete = 'off'; input.setAttribute('aria-label', 'Group name, up to 4 characters');
+  form.append(input, ok);
+  form.onsubmit = ev => {
+    ev.preventDefault(); const name = input.value.trim() || freeName();
+    sheet.close(); change(() => { newGroup(chosen()).name = name; }, `Group ${name} made. Tap a box to choose its buses.`); open('A'); refresh();
+  };
+  show(el('h2', '', 'Name this group'), el('p', 'small', 'Up to 4 characters, such as 1, KNG or WORK.'), form, pair(btn('Cancel', () => sheet.close())));
+  input.select();
+};
+$('join').onclick = () => show(el('h2', '', 'Add to which group?'), chips(groups.map(g => btn(g.name || '?', () => joinGroup(g)))), pair(btn('Cancel', () => sheet.close())));
+$('forget').onclick = () => {
+  const inUse = id => groups.some(g => g.boxes.some(b => b.id === id)), free = [...picked].filter(id => !inUse(id)), kept = picked.size - free.length;
+  if (!free.length) return toast('Those stops are in a group. Remove them from the group first.');
+  change(() => { gone.push(...free.filter(id => BUILT_IN.some(b => b.id === id) && !gone.includes(id))); added = added.filter(b => !free.includes(b.id)); },
+    `Deleted ${free.length}` + (kept ? `. Kept ${kept} still in a group` : ''));
+  picked.clear(); draw(); drawBar();
+};
+
 // ---------- Moving boxes ----------
 const where = uid => { const g = groups.find(g => g.boxes.some(b => b.uid === uid)); return g && {g, i: g.boxes.findIndex(b => b.uid === uid), box: g.boxes.find(b => b.uid === uid)}; };
 function freeName() { let n = 1; while (groups.some(g => g.name === String(n))) n++; return String(n); }
-function looseGroup() { let g = groups.find(g => g.loose); if (!g) groups.push(g = {gid: 'g' + nextId++, name: '', loose: true, boxes: []}); return g; }
-function newGroup(boxes) { const g = {gid: 'g' + nextId++, name: freeName(), loose: false, boxes}; groups.push(g); return g; }
-function move(uid, target) {  // target: {gid}, {uid, after}, or {drop: 'new' | 'loose'}
+function newGroup(boxes) { const g = {gid: 'g' + nextId++, name: freeName(), boxes}; groups.push(g); return g; }
+function move(uid, target) {  // target: {gid}, {uid, after}, or {drop: 'new' | 'out'}
   const from = where(uid); if (!from || target.uid === uid) return;
   change(() => {
     from.g.boxes.splice(from.i, 1);
     if (target.drop === 'new') newGroup([from.box]);
-    else if (target.drop === 'loose') looseGroup().boxes.push(from.box);
+    else if (target.drop === 'out') return;   // still in panel B
     else if (target.uid) {
       const at = where(target.uid);
-      if (at.g.loose) { at.g.boxes.splice(at.i, 1); newGroup([at.box, from.box]); }   // two loose boxes make a group
-      else at.g.boxes.splice(at.i + (target.after ? 1 : 0), 0, from.box);
+      at.g.boxes.splice(at.i + (target.after ? 1 : 0), 0, from.box);
     } else groups.find(g => g.gid === target.gid)?.boxes.push(from.box);
-  }, 'Moved');
+  }, target.drop === 'out' ? 'Removed from group' : 'Moved');
 }
 
 let drag = null, hold = null, justDragged = false;
@@ -370,7 +506,7 @@ function follow() {
   if (!hit || hit === card) return;
   if (hit.dataset.drop) drag.target = {drop: hit.dataset.drop};
   else if (hit.dataset.uid) { const r = hit.getBoundingClientRect(); drag.target = {uid: hit.dataset.uid, after: x > r.left + r.width / 2}; }
-  else drag.target = groups.find(g => g.gid === hit.dataset.gid)?.loose ? {drop: 'loose'} : {gid: hit.dataset.gid};
+  else drag.target = {gid: hit.dataset.gid};
   hit.classList.add('over');
 }
 function edgeScroll() {
@@ -408,17 +544,17 @@ function show(...parts) { sheet.replaceChildren(...parts); if (!sheet.open) shee
 function boxSheet(uid) {
   const temp = temps.find(t => t.uid === uid), at = where(uid), s = temp || at?.box;
   if (!s) return sheet.close();
-  const all = [...new Set([...Object.keys(tables[s.id]?.routes || {}), ...(live[s.id]?.buses || []).map(b => b.route), ...(s.hide || [])])]
-    .sort((a, b) => a.localeCompare(b, 'en', {numeric: true}));
+  const all = routesOf(s.id), setHide = h => { change(() => s.hide = h); boxSheet(uid); loadTables(); };
   const parts = [el('h2', '', s.name), el('div', 'small', [s.letter && 'Stop ' + s.letter, s.towards && 'towards ' + s.towards].filter(Boolean).join(', ')),
     el('h3', '', 'Buses to show in this box'),
-    all.length ? chips(all.map(r => { const on = !s.hide?.includes(r), b = btn(r, () => { change(() => s.hide = on ? [...(s.hide || []), r] : s.hide.filter(x => x !== r)); boxSheet(uid); }); b.setAttribute('aria-pressed', on); return b; }))
+    all.length ? chips(all.map(r => { const on = !s.hide?.includes(r), b = btn(r, () => setHide(on ? [...(s.hide || []), r] : s.hide.filter(x => x !== r))); b.setAttribute('aria-pressed', on); return b; }))
       : el('p', 'small', 'Bus numbers are still loading. Try again in a moment.')];
+  if (all.length > 2) parts.push(pair(btn('Show all', () => setHide([])), btn('Hide all', () => setHide(all))));
   if (at) {
     const go = target => () => { sheet.close(); move(uid, target); };
     parts.push(el('h3', '', 'Move to group'), chips([
-      ...groups.filter(g => !g.loose && g !== at.g).map(g => btn(g.name || '?', go({gid: g.gid}))),
-      btn('New group', go({drop: 'new'})), ...(at.g.loose ? [] : [btn('No group', go({drop: 'loose'}))])]),
+      ...groups.filter(g => g !== at.g).map(g => btn(g.name || '?', go({gid: g.gid}))),
+      btn('New group', go({drop: 'new'}))]),
       pair(btn('Duplicate', () => { sheet.close(); change(() => at.g.boxes.splice(at.i + 1, 0, cleanBox(s)), 'Duplicated'); }),
         btn('Remove', () => { sheet.close(); change(() => at.g.boxes.splice(at.i, 1), 'Removed'); })));
   } else parts.push(pair(btn('Remove', () => { sheet.close(); change(() => temps = temps.filter(t => t.uid !== uid), 'Removed'); })));
@@ -432,17 +568,18 @@ function groupSheet(gid) {
   input.maxLength = 4; input.value = g.name; input.autocomplete = 'off'; input.setAttribute('aria-label', 'Group name, up to 4 characters');
   form.append(input, ok);
   form.onsubmit = ev => { ev.preventDefault(); const n = input.value.trim(); if (n) change(() => g.name = n); sheet.close(); };
-  const named = groups.filter(x => !x.loose), i = named.indexOf(g);
+  const named = groups, i = named.indexOf(g);
   const swap = other => () => { sheet.close(); change(() => { const a = groups.indexOf(g), b = groups.indexOf(other); [groups[a], groups[b]] = [groups[b], groups[a]]; }, 'Moved'); };
   const up = btn('Move up', swap(named[i - 1])), down = btn('Move down', swap(named[i + 1]));
   up.disabled = !i; down.disabled = i === named.length - 1;
   show(el('h2', '', 'Group name'), el('p', 'small', 'Up to 4 characters, such as 1, KNG or WORK.'), form, pair(up, down),
-    pair(btn('Ungroup boxes', () => { sheet.close(); change(() => looseGroup().boxes.push(...g.boxes.splice(0)), 'Ungrouped'); }), btn('Cancel', () => sheet.close())));
+    pair(btn('Add stops', () => { sheet.close(); closeFinder(); picked.clear(); joining = gid; open('B'); }),
+      btn('Delete group', () => { sheet.close(); change(() => groups = groups.filter(x => x !== g), `Group ${g.name} deleted`); })), pair(btn('Cancel', () => sheet.close())));
 }
 
 // ---------- Backup ----------
 $('backup').onclick = async () => {
-  const copy = JSON.stringify({busBoard: 1, groups, temps});
+  const copy = JSON.stringify({busBoard: 1, groups, temps, added, gone});
   try { await navigator.clipboard.writeText(copy); toast('Backup copied. Paste it into your notes.'); }
   catch {
     const t = el('textarea'); t.value = copy; t.readOnly = true;
@@ -456,17 +593,17 @@ $('restore').onclick = () => {
       let b; try { b = JSON.parse(t.value.trim()); } catch {}
       const g = b?.busBoard === 1 ? cleanGroups(b.groups) : [], tm = b?.busBoard === 1 ? cleanTemps(b.temps) : [];
       if (!g.length && !tm.length) { note.textContent = 'That is not a full backup. Copy all of it and try again.'; return; }
-      sheet.close(); change(() => { groups = g; temps = tm; }, 'Backup restored'); refresh();
+      sheet.close(); change(() => { groups = g; temps = tm; added = cleanAdded(b.added); gone = cleanGone(b.gone); }, 'Backup restored'); refresh();
     }), btn('Cancel', () => sheet.close())));
 };
 
 // ---------- Finding stops ----------
 let forTemp = false;
 function openFinder(temp) {
-  closeFinder(); forTemp = temp; $('ftitle').textContent = temp ? 'Add a temporary stop' : 'Add a stop';
+  closeFinder(); forTemp = temp; $('ftitle').textContent = temp ? 'Add a temporary stop' : 'Add a stop to panel B';
   $('finder').hidden = false; $('finder').scrollIntoView({block: 'nearest'});
 }
-$('addlink').onclick = () => openFinder(false);
+$('addlink').onclick = () => { if ($('panelB').hidden) open('B'); openFinder(false); };
 $('paste').onclick = async () => {
   try { const t = (await navigator.clipboard.readText()).trim(); if (!t) throw 0; $('q').value = t; $('search').requestSubmit(); }
   catch { $('q').focus(); say('Hold in the box above and choose Paste, then tap Search.'); }
@@ -487,16 +624,17 @@ async function nearby(lat, lon, radius, label, no, only) {
     info.append(el('strong', '', p.commonName));
     if (towards) info.append(el('div', 'small', 'Towards ' + towards));
     info.append(el('div', 'small', p.lines.map(l => l.name).join(', ') + ` (${Math.round(p.distance)} m)`));
-    const mark = () => { const n = (forTemp ? temps : groups.flatMap(g => g.boxes)).filter(b => b.id === p.naptanId).length; add.textContent = n ? 'Added' : 'Add'; add.disabled = !!n; };
+    const mark = () => { const n = (forTemp ? temps : library()).filter(b => b.id === p.naptanId).length; add.textContent = n ? 'Added' : 'Add'; add.disabled = !!n; };
     add.setAttribute('aria-label', `Add ${p.commonName} ${p.indicator || ''}`);
     add.onclick = async () => {
-      const box = cleanBox({id: p.naptanId, name: p.commonName, letter: p.stopLetter?.startsWith('->') ? '' : p.stopLetter || '', towards, lat: p.lat, lon: p.lon});
+      const box = cleanBox({id: p.naptanId, name: p.commonName, letter: p.stopLetter?.startsWith('->') ? '' : p.stopLetter || '', towards, lat: p.lat, lon: p.lon, routes: p.lines.map(l => l.name)});
       if (!box) return say('That stop could not be added.');
       sync();
       if (forTemp && temps.length >= TEMP_SLOTS) return say(`All ${TEMP_SLOTS} slots are full. Remove one first.`);
-      change(() => { if (forTemp) temps.push({...box, until: Date.now() + TEMP_HOURS * 3600000}); else looseGroup().boxes.push(box); }, `Added ${box.name}`);
+      change(() => { if (forTemp) temps.push({...box, until: Date.now() + TEMP_HOURS * 3600000}); else { keep(box); picked.add(box.id); } }, `Added ${box.name}`);
       mark();
       if (forTemp && temps.length >= TEMP_SLOTS) closeFinder();
+      if (!forTemp) return drawBar();
       await load(box); draw(); loadTables();
     };
     mark(); row.append(info, add); return row;
@@ -575,7 +713,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { dr
 let last = Date.now();
 setInterval(() => { if (!document.hidden && Date.now() - last >= Math.max(REFRESH_SECONDS, stops.length * 2.4) * 1000 - 500) { last = Date.now(); refresh(); } }, 5000);
 setInterval(() => { if (!document.hidden) draw(); }, 10000);
-draw(); refresh();
+open('A'); refresh();
 }
 </script>
 </body>
