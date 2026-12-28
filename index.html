@@ -23,39 +23,54 @@ h1{font-size:22px;margin:0;line-height:1.15}
 .top div{flex:1}
 header button{background:transparent;border-color:#ffffffa0;color:#fff}
 main{max-width:1200px;margin:auto;padding:12px}
-#finder{background:var(--panel);border-radius:12px;padding:14px;margin-top:10px}
+#finder{background:var(--panel);border-radius:12px;padding:14px;margin-bottom:12px}
 #finder h2{margin:0 0 8px;font-size:18px}
 form{display:flex;gap:8px}
 form button{flex:none}
-#near{margin-top:8px;width:100%}
 #msg{margin:10px 0 0;color:var(--soft)}
 .result{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .result:first-child{margin-top:10px}
 .result>div{flex:1}
-.pair,#temps{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
-#pairs{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
-.pair{gap:0;background:var(--panel);border-radius:10px}
-.pair .stop+.stop{border-left:2px solid var(--bg)}
-.stop{background:var(--panel);border-radius:10px;padding:8px 10px}
-.pair .stop{border-radius:0;background:none}
+#board{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));align-items:start}
+.group{background:var(--panel);border-radius:12px;padding:0 6px 6px}
+.gname{display:flex;align-items:center;gap:8px;width:100%;min-height:38px;border:0;background:none;padding:0 4px;text-align:left}
+.gname b{background:var(--red);color:#fff;border-radius:6px;padding:1px 9px;font-size:16px}
+.gname span{margin-left:auto;font-size:13px;font-weight:400;color:var(--soft)}
+.boxes{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.stop{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#temps .stop{background:var(--panel)}
+#board .stop{touch-action:pan-y}
+.stop.lifted{opacity:.3}
+.over{outline:3px solid #2f80ed;outline-offset:1px}
+.ghost{position:fixed;z-index:20;pointer-events:none;box-shadow:0 8px 24px #0006;margin:0}
+#drops{position:fixed;z-index:10;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+#drops div{flex:1;min-height:56px;display:grid;place-items:center;border:2px dashed var(--soft);border-radius:10px;font-weight:600}
 main>h2{font-size:15px;margin:18px 2px 8px}
-#slots{display:flex;gap:8px;margin-top:8px}
-#slots:empty{display:none}
-#slots button{flex:1;border:1px dashed var(--soft);color:var(--soft)}
+#temps>button{border:1px dashed var(--soft);color:var(--soft);min-height:64px;padding:0}
 .findhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 #finder .findhead h2{margin:0}
+.two{display:flex;gap:8px;margin-top:8px}
+.two button{flex:1;padding:0 8px}
+dialog{width:min(100% - 24px,420px);border:0;border-radius:14px;padding:16px;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0008}
+dialog h2{margin:0;font-size:19px}
+dialog h3{margin:14px 0 6px;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.chips button[aria-pressed=false]{text-decoration:line-through;color:var(--soft)}
+textarea{width:100%;height:110px;font:16px/1.3 monospace;color:inherit;background:var(--bg);border:1px solid var(--soft);border-radius:8px;padding:8px}
+#toast{position:fixed;z-index:30;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:480px;margin:auto;display:flex;align-items:center;gap:10px;justify-content:space-between;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 12px}
+#toast button{background:none;color:inherit;border-color:currentColor}
 .letter{flex:none;min-width:34px;height:34px;padding:0 6px;border-radius:17px;background:var(--red);color:#fff;display:grid;place-items:center;font-weight:700}
 .stop h2,.way{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.stop h2{font-size:14px;margin:0;line-height:1.25}
-.way{font-size:13px;color:var(--soft);margin-bottom:3px}
+.stop h2{font-size:13px;margin:0;line-height:1.25}
+.way{font-size:12px;color:var(--soft);margin-bottom:3px}
 .small{font-size:14px;color:var(--soft)}
-.stop .small{margin:2px 0}
-.bus{display:flex;gap:8px;align-items:baseline;padding:2px 0;font-size:19px;line-height:1.25}
-.route{font-weight:800;min-width:46px;color:var(--due)}
+.stop .small,.stop .warn{margin:2px 0;font-size:12px}
+.bus{display:flex;flex-wrap:wrap;gap:0 4px;align-items:baseline;padding:2px 0;font-size:14px;word-spacing:-1.5px;line-height:1.25}
+.route{font-weight:800;min-width:24px;color:var(--due)}
 .mins{font-weight:700;font-variant-numeric:tabular-nums}
 .mins i{font-style:normal;font-weight:400;color:var(--soft)}
-.tools{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.tools button{padding:0 10px;font-size:14px}
 .warn{color:var(--due);font-size:14px;margin:4px 0}
 footer{padding:14px 4px;font-size:13px;color:var(--soft)}
 </style>
@@ -63,22 +78,26 @@ footer{padding:14px 4px;font-size:13px;color:var(--soft)}
 <body>
 <header><div class="top">
   <div><h1>My bus board</h1><span id="status" role="status">Loading times</span></div>
+  <button id="addlink" aria-label="Add a stop from a link" title="Add a stop from a link"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></button>
   <button id="refresh">Refresh</button>
 </div></header>
 <main>
-  <div id="pairs"></div>
-  <h2>Temporary stops (clear after 48 hours)</h2>
-  <div id="temps"></div>
-  <div id="slots"></div>
   <section id="finder" hidden>
-    <div class="findhead"><h2>Add a temporary stop</h2><button id="close">Close</button></div>
-    <form id="search"><input id="q" aria-label="Stop name or postcode" placeholder="Stop name or postcode" autocomplete="off"><button>Search</button></form>
-    <button id="near">Find stops near me</button>
+    <div class="findhead"><h2 id="ftitle">Add a stop</h2><button id="close">Close</button></div>
+    <form id="search"><input id="q" aria-label="Citymapper link, stop name or postcode" placeholder="Link, stop name or postcode" autocomplete="off"><button>Search</button></form>
+    <div class="two"><button id="paste">Paste link</button><button id="near">Stops near me</button></div>
     <p id="msg" role="status" hidden></p>
     <div id="results"></div>
   </section>
-  <footer>Minutes to each bus. <b>Bold</b> is live, grey is from the timetable. Powered by TfL Open Data.</footer>
+  <div id="board"></div>
+  <h2>Temporary stops (clear after 48 hours)</h2>
+  <div id="temps" class="boxes"></div>
+  <div class="two" style="margin-top:18px"><button id="backup">Copy backup</button><button id="restore">Restore backup</button></div>
+  <footer>Tap a box to choose buses, copy, move or remove it. Hold and drag to group. Minutes to each bus: <b>bold</b> is live, grey is from the timetable. Powered by TfL Open Data.</footer>
 </main>
+<dialog id="sheet"></dialog>
+<div id="drops" hidden><div data-drop="new">New group</div><div data-drop="loose">No group</div></div>
+<div id="toast" role="status" hidden></div>
 <script>
 {
 // ---------- Settings you can change ----------
@@ -87,13 +106,13 @@ const SHOW = 3;              // how many buses to list for each route
 const FAR = 100;             // minutes; later than this shows a clock time instead
 const TEMP_SLOTS = 3;        // temporary stops at the bottom
 const TEMP_HOURS = 48;       // how long each one stays
-// Each pair is one row: first bus on the left, the bus you change to on the right.
-// "only" lists the bus numbers to show.
-const PAIRS = [
-  [
-    {id: '490018823W', name: 'Turner Close', letter: '', towards: 'Uxbridge', only: ['U7']},
-    {id: '490009070S', name: 'Lees Road', letter: 'CC', towards: 'Stockley Park, Heathrow Or Hayes', only: ['U7', 'A10']}
-  ]
+// What a phone shows the first time it opens the page. After that, each phone keeps its own boxes.
+// "hide" lists bus numbers to leave out of that box.
+const FIRST = [
+  {name: '1', boxes: [
+    {id: '490018823W', name: 'Turner Close', letter: '', towards: 'Uxbridge', lat: 51.53503, lon: -0.4408, hide: []},
+    {id: '490009070S', name: 'Lees Road', letter: 'CC', towards: 'Stockley Park, Heathrow Or Hayes', lat: 51.52518, lon: -0.4494, hide: ['U4', '695']}
+  ]}
 ];
 // England bank holidays (buses run a Sunday timetable). Add new years here.
 const HOLIDAYS = ['2026-12-28','2027-01-01','2027-03-29','2027-05-03','2027-05-31','2027-08-30','2027-12-27','2027-12-28',
@@ -104,18 +123,52 @@ const API = 'https://api.tfl.gov.uk', KEY = 'my-bus-board-temporary';
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
-let temps = [];               // [{id, name, letter, towards, until}], kept on this phone only
-try { const t = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(t)) temps = t; } catch {}
+const BOARD = 'my-bus-board-groups';
+let nextId = 1;
+const text = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+// Accept only what a box should hold, so a damaged backup cannot break the page.
+function cleanBox(b) {
+  if (!b || !/^\w{6,16}$/.test(b.id)) return null;
+  const box = {uid: 'b' + nextId++, id: b.id, name: text(b.name, 80) || 'Bus stop', letter: text(b.letter, 5), towards: text(b.towards, 160),
+    hide: Array.isArray(b.hide) ? b.hide.filter(x => typeof x === 'string').slice(0, 60) : null};
+  if (Number.isFinite(b.lat) && Number.isFinite(b.lon)) { box.lat = b.lat; box.lon = b.lon; }
+  if (Number.isFinite(b.until)) box.until = b.until;
+  return box;
+}
+const cleanGroups = list => (Array.isArray(list) ? list : []).map(g => ({gid: 'g' + nextId++, name: text(g?.name, 4), loose: !!g?.loose,
+  boxes: (Array.isArray(g?.boxes) ? g.boxes : []).map(cleanBox).filter(Boolean)})).filter(g => g.boxes.length);
+const cleanTemps = list => (Array.isArray(list) ? list : []).map(cleanBox).filter(b => b?.until).slice(0, TEMP_SLOTS);
+const stored = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+
+let groups = cleanGroups(stored(BOARD) || FIRST);   // boxes with no group sit in one entry marked "loose"
+let temps = cleanTemps(stored(KEY));
 let stops = [];               // every stop on the page, once each
 function sync() {
   temps = temps.filter(t => t.until > Date.now());
-  stops = [...new Map([...PAIRS.flat(), ...temps].map(s => [s.id, s])).values()];
+  groups = groups.filter(g => g.boxes.length);
+  stops = [...new Map([...groups.flatMap(g => g.boxes), ...temps].map(s => [s.id, s])).values()];
 }
 sync();
 const live = {};              // stop id -> {buses, ok, at}
 let busy = false, findNo = 0;
 
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(temps)); } catch { say('This browser is not saving your stops. Turn off private browsing.'); } };
+function save() {
+  try { localStorage.setItem(BOARD, JSON.stringify(groups)); localStorage.setItem(KEY, JSON.stringify(temps)); }
+  catch { toast('This browser is not saving your stops. Turn off private browsing.'); }
+}
+let toastTimer;
+function toast(message, undo) {
+  const box = $('toast'); clearTimeout(toastTimer);
+  box.replaceChildren(el('span', '', message));
+  if (undo) { const b = el('button', '', 'Undo'); b.onclick = () => { box.hidden = true; undo(); }; box.append(b); }
+  box.hidden = false; toastTimer = setTimeout(() => box.hidden = true, 7000);
+}
+// Make a change, save it, and offer Undo when a message is given.
+function change(work, message) {
+  const before = JSON.stringify({groups, temps});
+  work(); sync(); save(); draw();
+  if (message) toast(message, () => { const b = JSON.parse(before); groups = cleanGroups(b.groups); temps = cleanTemps(b.temps); sync(); save(); draw(); refresh(); });
+}
 const say = t => { $('msg').textContent = t; $('msg').hidden = !t; };
 
 async function get(url) {
@@ -169,7 +222,7 @@ async function loadTables() {
           routes[line.toUpperCase()] = Object.entries(byName).map(([name, t]) => ({name, t: [...new Set(t)].sort((a, b) => a - b)}));
         } catch { part = true; if (old?.routes?.[line.toUpperCase()]) routes[line.toUpperCase()] = old.routes[line.toUpperCase()]; }
         tables[s.id] = {at: Date.now(), part: true, routes: {...old?.routes, ...routes}};
-        draw(); await pause(1500);   // gentle on TfL's request limit
+        draw(); await pause(3000);   // gentle on TfL's request limit
       }
       tables[s.id] = {at: Date.now(), part, routes};
       try { localStorage.setItem(TKEY, JSON.stringify(tables)); } catch {}
@@ -206,14 +259,18 @@ const clock = t => new Date(t).toLocaleTimeString('en-GB', {hour: '2-digit', min
 
 function tile(s) {
     const now = Date.now(), d = live[s.id], card = el('section', 'stop'), name = el('h2', '', s.name);
-    name.title = s.name; card.append(name);
-    card.append(el('div', 'way', [s.letter && 'Stop ' + s.letter, s.towards && 'to ' + s.towards].filter(Boolean).join(' ') || 'Bus stop'));
-    if (d && !d.ok) card.append(el('p', 'warn', d.at ? `Live times stopped ${clock(d.at)}` : 'No live times'));
+    card.append(name);
+    card.dataset.uid = s.uid; card.tabIndex = 0; card.setAttribute('role', 'button');
+    card.onclick = () => { if (!justDragged) boxSheet(s.uid); };
+    card.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); boxSheet(s.uid); } };
+    const to = s.towards.split(/,| or /i)[0].trim();
+    card.append(el('div', 'way', [s.letter, to && 'to ' + to].filter(Boolean).join(' ') || 'Bus stop'));
+    if (d && !d.ok) card.append(el('p', 'warn', d.at ? `Not live since ${clock(d.at)}` : 'No live times'));
 
     const routes = {};        // route -> [{due, live}]
     Object.keys(tables[s.id]?.routes || {}).forEach(r => routes[r] = []);
     (d?.buses || []).filter(b => b.due > now - 30000).forEach(b => (routes[b.route] ||= []).push({due: b.due, live: true}));
-    const wanted = s.only ? s.only.map(r => [r, routes[r] || []]) : Object.entries(routes);
+    const wanted = Object.entries(routes).filter(([r]) => !s.hide?.includes(r));
     let rows = wanted.map(([route, list]) => {
       list.sort((a, b) => a.due - b.due); list = list.slice(0, SHOW);
       if (list.length < SHOW) {
@@ -224,8 +281,8 @@ function tile(s) {
       }
       return {route, list: list.map(b => ({...b, m: Math.max(0, Math.floor((b.due - now) / 60000))}))};
     }).filter(r => r.list.length);
-    if (!s.only) {            // chosen buses always show, in the order chosen
-      rows.sort((a, b) => a.list[0].due - b.list[0].due);
+    rows.sort((a, b) => a.list[0].due - b.list[0].due);
+    if (!s.hide) {            // until buses are chosen, leave out ones that are hours away
       const soon = rows.filter(r => r.list[0].m < FAR);
       rows = soon.length ? soon : rows.slice(0, 1);
     }
@@ -238,41 +295,191 @@ function tile(s) {
       });
       row.append(el('span', 'route', route), mins); card.append(row);
     });
-    if (s.until) {
-      const tools = el('div', 'tools'), rm = el('button', '', 'Remove');
-      rm.setAttribute('aria-label', `Remove ${s.name}`);
-      rm.onclick = () => { temps = temps.filter(x => x.id !== s.id); sync(); save(); draw(); };
-      tools.append(el('span', 'small', `${Math.ceil((s.until - now) / 3600000)} h left`), rm); card.append(tools);
-    }
+    if (s.until) card.append(el('div', 'small', `${Math.ceil((s.until - now) / 3600000)} h left`));
     return card;
 }
 
 function draw() {
-  const had = temps.length;
+  if (drag) return;           // never redraw under a finger
+  const had = temps.length, focus = document.activeElement?.dataset;
   sync();
   if (temps.length < had) save();
-  $('pairs').replaceChildren(...PAIRS.map(p => { const row = el('div', 'pair'); row.append(...p.map(tile)); return row; }));
-  $('temps').replaceChildren(...temps.map(tile));
-  const free = TEMP_SLOTS - temps.length;
-  if ($('slots').childElementCount !== free) $('slots').replaceChildren(...Array.from({length: free}, () => {
-    const b = el('button', '', '+ Add');
-    b.setAttribute('aria-label', 'Add a temporary stop');
-    b.onclick = () => { $('finder').hidden = false; $('q').focus(); $('finder').scrollIntoView({block: 'nearest'}); };
-    return b;
+  const order = [...groups.filter(g => !g.loose), ...groups.filter(g => g.loose)];
+  $('board').replaceChildren(...order.map(g => {
+    const wrap = el('section', 'group'), head = el('button', 'gname'), boxes = el('div', 'boxes');
+    wrap.dataset.gid = head.dataset.head = g.gid;
+    if (g.loose) { head.append('No group'); head.disabled = true; }
+    else { head.append(el('b', '', g.name || '?'), el('span', '', 'Rename or move')); head.setAttribute('aria-label', `Group ${g.name}: rename or move`); head.onclick = () => groupSheet(g.gid); }
+    boxes.append(...g.boxes.map(tile)); wrap.append(head, boxes); return wrap;
   }));
+  if (!order.length) $('board').append(el('p', '', 'No boxes yet. Tap the link icon at the top to add your first stop.'));
+  $('temps').replaceChildren(...temps.map(tile), ...Array.from({length: TEMP_SLOTS - temps.length}, () => {
+    const b = el('button', '', '+ Add'); b.setAttribute('aria-label', 'Add a temporary stop'); b.onclick = () => openFinder(true); return b;
+  }));
+  if (focus?.uid) document.querySelector(`[data-uid="${focus.uid}"]`)?.focus({preventScroll: true});
+  if (focus?.head) document.querySelector(`[data-head="${focus.head}"]`)?.focus({preventScroll: true});
 
   const states = stops.map(s => live[s.id]).filter(Boolean), good = states.filter(d => d.ok);
-  $('status').textContent = !states.length ? 'Loading times'
+  $('status').textContent = !stops.length ? 'No stops yet' : !states.length ? 'Loading times'
     : !good.length ? 'Cannot reach TfL. Retrying.'
     : `Updated ${clock(Math.min(...good.map(d => d.at)))}` + (good.length < states.length ? ', some stops failed' : '');
 }
 
+// ---------- Moving boxes ----------
+const where = uid => { const g = groups.find(g => g.boxes.some(b => b.uid === uid)); return g && {g, i: g.boxes.findIndex(b => b.uid === uid), box: g.boxes.find(b => b.uid === uid)}; };
+function freeName() { let n = 1; while (groups.some(g => g.name === String(n))) n++; return String(n); }
+function looseGroup() { let g = groups.find(g => g.loose); if (!g) groups.push(g = {gid: 'g' + nextId++, name: '', loose: true, boxes: []}); return g; }
+function newGroup(boxes) { const g = {gid: 'g' + nextId++, name: freeName(), loose: false, boxes}; groups.push(g); return g; }
+function move(uid, target) {  // target: {gid}, {uid, after}, or {drop: 'new' | 'loose'}
+  const from = where(uid); if (!from || target.uid === uid) return;
+  change(() => {
+    from.g.boxes.splice(from.i, 1);
+    if (target.drop === 'new') newGroup([from.box]);
+    else if (target.drop === 'loose') looseGroup().boxes.push(from.box);
+    else if (target.uid) {
+      const at = where(target.uid);
+      if (at.g.loose) { at.g.boxes.splice(at.i, 1); newGroup([at.box, from.box]); }   // two loose boxes make a group
+      else at.g.boxes.splice(at.i + (target.after ? 1 : 0), 0, from.box);
+    } else groups.find(g => g.gid === target.gid)?.boxes.push(from.box);
+  }, 'Moved');
+}
+
+let drag = null, hold = null, justDragged = false;
+function endHold() { clearTimeout(hold?.timer); hold = null; }
+$('board').addEventListener('pointerdown', ev => {
+  const card = ev.target.closest('.stop');
+  if (!card || ev.button || drag) return;
+  justDragged = false;
+  hold = {card, id: ev.pointerId, x: ev.clientX, y: ev.clientY, touch: ev.pointerType !== 'mouse'};
+  if (hold.touch) hold.timer = setTimeout(() => hold && lift(hold.x, hold.y), 350);
+});
+function lift(x, y) {
+  const {card, id} = hold, r = card.getBoundingClientRect(), ghost = card.cloneNode(true);
+  endHold(); $('toast').hidden = true;
+  ghost.className = 'stop ghost'; delete ghost.dataset.uid; ghost.style.width = r.width + 'px';
+  document.body.append(ghost); card.classList.add('lifted'); $('drops').hidden = false;
+  drag = {card, id, ghost, dx: x - r.left, dy: y - r.top, x, y, target: null};
+  navigator.vibrate?.(15); follow(); edgeScroll();
+}
+function follow() {
+  const {ghost, x, y, dx, dy, card} = drag;
+  ghost.style.left = x - dx + 'px'; ghost.style.top = y - dy + 'px';
+  document.querySelectorAll('.over').forEach(e => e.classList.remove('over'));
+  const under = document.elementFromPoint(x, y), hit = under?.closest('[data-drop], #board .stop, #board .group');
+  drag.target = null;
+  if (!hit || hit === card) return;
+  if (hit.dataset.drop) drag.target = {drop: hit.dataset.drop};
+  else if (hit.dataset.uid) { const r = hit.getBoundingClientRect(); drag.target = {uid: hit.dataset.uid, after: x > r.left + r.width / 2}; }
+  else drag.target = groups.find(g => g.gid === hit.dataset.gid)?.loose ? {drop: 'loose'} : {gid: hit.dataset.gid};
+  hit.classList.add('over');
+}
+function edgeScroll() {
+  if (!drag) return;
+  const low = $('drops').getBoundingClientRect().top, step = drag.y < 70 ? -7 : drag.y > low - 50 && drag.y < low ? 7 : 0;
+  if (step) { scrollBy(0, step); follow(); }
+  requestAnimationFrame(edgeScroll);
+}
+addEventListener('pointermove', ev => {
+  if (hold && ev.pointerId === hold.id && Math.hypot(ev.clientX - hold.x, ev.clientY - hold.y) > 8) { if (hold.touch) endHold(); else lift(ev.clientX, ev.clientY); }
+  if (drag && ev.pointerId === drag.id) { drag.x = ev.clientX; drag.y = ev.clientY; follow(); }
+});
+function drop(ev, cancelled) {
+  if (hold?.id === ev.pointerId) endHold();
+  if (!drag || ev.pointerId !== drag.id) return;
+  const {card, ghost, target} = drag, uid = card.dataset.uid;
+  drag = null; ghost.remove(); $('drops').hidden = true; card.classList.remove('lifted');
+  document.querySelectorAll('.over').forEach(e => e.classList.remove('over'));
+  justDragged = true; setTimeout(() => justDragged = false, 300);
+  if (target && !cancelled) move(uid, target); else draw();
+}
+addEventListener('pointerup', ev => drop(ev));
+addEventListener('pointercancel', ev => drop(ev, true));
+document.addEventListener('touchmove', ev => { if (drag) ev.preventDefault(); }, {passive: false});   // no page scroll while dragging
+$('board').addEventListener('contextmenu', ev => { if (ev.target.closest('.stop')) ev.preventDefault(); });
+
+// ---------- Pop-up panels ----------
+const sheet = $('sheet');
+sheet.onclick = ev => { if (ev.target === sheet) sheet.close(); };
+const btn = (label, work) => { const b = el('button', '', label); b.type = 'button'; b.onclick = work; return b; };
+const pair = (...b) => { const d = el('div', 'two'); d.append(...b); return d; };
+const chips = list => { const d = el('div', 'chips'); d.append(...list); return d; };
+function show(...parts) { sheet.replaceChildren(...parts); if (!sheet.open) sheet.showModal(); }
+
+function boxSheet(uid) {
+  const temp = temps.find(t => t.uid === uid), at = where(uid), s = temp || at?.box;
+  if (!s) return sheet.close();
+  const all = [...new Set([...Object.keys(tables[s.id]?.routes || {}), ...(live[s.id]?.buses || []).map(b => b.route), ...(s.hide || [])])]
+    .sort((a, b) => a.localeCompare(b, 'en', {numeric: true}));
+  const parts = [el('h2', '', s.name), el('div', 'small', [s.letter && 'Stop ' + s.letter, s.towards && 'towards ' + s.towards].filter(Boolean).join(', ')),
+    el('h3', '', 'Buses to show in this box'),
+    all.length ? chips(all.map(r => { const on = !s.hide?.includes(r), b = btn(r, () => { change(() => s.hide = on ? [...(s.hide || []), r] : s.hide.filter(x => x !== r)); boxSheet(uid); }); b.setAttribute('aria-pressed', on); return b; }))
+      : el('p', 'small', 'Bus numbers are still loading. Try again in a moment.')];
+  if (at) {
+    const go = target => () => { sheet.close(); move(uid, target); };
+    parts.push(el('h3', '', 'Move to group'), chips([
+      ...groups.filter(g => !g.loose && g !== at.g).map(g => btn(g.name || '?', go({gid: g.gid}))),
+      btn('New group', go({drop: 'new'})), ...(at.g.loose ? [] : [btn('No group', go({drop: 'loose'}))])]),
+      pair(btn('Duplicate', () => { sheet.close(); change(() => at.g.boxes.splice(at.i + 1, 0, cleanBox(s)), 'Duplicated'); }),
+        btn('Remove', () => { sheet.close(); change(() => at.g.boxes.splice(at.i, 1), 'Removed'); })));
+  } else parts.push(pair(btn('Remove', () => { sheet.close(); change(() => temps = temps.filter(t => t.uid !== uid), 'Removed'); })));
+  parts.push(pair(btn('Done', () => sheet.close())));
+  show(...parts);
+}
+
+function groupSheet(gid) {
+  const g = groups.find(g => g.gid === gid); if (!g) return;
+  const form = el('form'), input = el('input'), ok = el('button', '', 'Save');
+  input.maxLength = 4; input.value = g.name; input.autocomplete = 'off'; input.setAttribute('aria-label', 'Group name, up to 4 characters');
+  form.append(input, ok);
+  form.onsubmit = ev => { ev.preventDefault(); const n = input.value.trim(); if (n) change(() => g.name = n); sheet.close(); };
+  const named = groups.filter(x => !x.loose), i = named.indexOf(g);
+  const swap = other => () => { sheet.close(); change(() => { const a = groups.indexOf(g), b = groups.indexOf(other); [groups[a], groups[b]] = [groups[b], groups[a]]; }, 'Moved'); };
+  const up = btn('Move up', swap(named[i - 1])), down = btn('Move down', swap(named[i + 1]));
+  up.disabled = !i; down.disabled = i === named.length - 1;
+  show(el('h2', '', 'Group name'), el('p', 'small', 'Up to 4 characters, such as 1, KNG or WORK.'), form, pair(up, down),
+    pair(btn('Ungroup boxes', () => { sheet.close(); change(() => looseGroup().boxes.push(...g.boxes.splice(0)), 'Ungrouped'); }), btn('Cancel', () => sheet.close())));
+}
+
+// ---------- Backup ----------
+$('backup').onclick = async () => {
+  const copy = JSON.stringify({busBoard: 1, groups, temps});
+  try { await navigator.clipboard.writeText(copy); toast('Backup copied. Paste it into your notes.'); }
+  catch {
+    const t = el('textarea'); t.value = copy; t.readOnly = true;
+    show(el('h2', '', 'Copy this backup'), t, pair(btn('Done', () => sheet.close()))); t.select();
+  }
+};
+$('restore').onclick = () => {
+  const t = el('textarea'), note = el('p', 'warn'); t.setAttribute('aria-label', 'Backup text');
+  show(el('h2', '', 'Restore backup'), el('p', 'small', 'Paste your backup here. It replaces the boxes on this phone.'), t, note,
+    pair(btn('Restore', () => {
+      let b; try { b = JSON.parse(t.value.trim()); } catch {}
+      const g = b?.busBoard === 1 ? cleanGroups(b.groups) : [], tm = b?.busBoard === 1 ? cleanTemps(b.temps) : [];
+      if (!g.length && !tm.length) { note.textContent = 'That is not a full backup. Copy all of it and try again.'; return; }
+      sheet.close(); change(() => { groups = g; temps = tm; }, 'Backup restored'); refresh();
+    }), btn('Cancel', () => sheet.close())));
+};
+
 // ---------- Finding stops ----------
-async function nearby(lat, lon, radius, label, no) {
+let forTemp = false;
+function openFinder(temp) {
+  closeFinder(); forTemp = temp; $('ftitle').textContent = temp ? 'Add a temporary stop' : 'Add a stop';
+  $('finder').hidden = false; $('finder').scrollIntoView({block: 'nearest'});
+}
+$('addlink').onclick = () => openFinder(false);
+$('paste').onclick = async () => {
+  try { const t = (await navigator.clipboard.readText()).trim(); if (!t) throw 0; $('q').value = t; $('search').requestSubmit(); }
+  catch { $('q').focus(); say('Hold in the box above and choose Paste, then tap Search.'); }
+};
+const plain = t => t.toLowerCase().replace(/['’.]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+async function nearby(lat, lon, radius, label, no, only) {
   const r = await get(`${API}/StopPoint?lat=${lat}&lon=${lon}&radius=${radius}&stopTypes=NaptanPublicBusCoachTram&modes=bus`);
   if (no !== findNo) return;
-  const list = (r.stopPoints || []).filter(s => s.lines?.length).sort((a, b) => a.distance - b.distance).slice(0, 20);
-  say(list.length ? `Stops near ${label}` : `No bus stops found near ${label}.`);
+  let near = (r.stopPoints || []).filter(s => s.lines?.length);
+  const same = only ? near.filter(s => plain(s.commonName) === plain(only)) : [];
+  if (same.length) near = same;
+  const list = near.sort((a, b) => a.distance - b.distance).slice(0, 20);
+  say(list.length ? same.length ? 'Tap Add on the side of the road you need' : `Stops near ${label}` : `No bus stops found near ${label}.`);
   $('results').replaceChildren(...list.map(p => {
     const towards = p.additionalProperties?.find(x => x.key === 'Towards')?.value || '';
     const row = el('div', 'result'), info = el('div'), add = el('button');
@@ -280,14 +487,17 @@ async function nearby(lat, lon, radius, label, no) {
     info.append(el('strong', '', p.commonName));
     if (towards) info.append(el('div', 'small', 'Towards ' + towards));
     info.append(el('div', 'small', p.lines.map(l => l.name).join(', ') + ` (${Math.round(p.distance)} m)`));
-    const mark = () => { const on = temps.some(s => s.id === p.naptanId); add.textContent = on ? 'Added' : 'Add'; add.disabled = on; };
+    const mark = () => { const n = (forTemp ? temps : groups.flatMap(g => g.boxes)).filter(b => b.id === p.naptanId).length; add.textContent = n ? 'Added' : 'Add'; add.disabled = !!n; };
     add.setAttribute('aria-label', `Add ${p.commonName} ${p.indicator || ''}`);
     add.onclick = async () => {
+      const box = cleanBox({id: p.naptanId, name: p.commonName, letter: p.stopLetter?.startsWith('->') ? '' : p.stopLetter || '', towards, lat: p.lat, lon: p.lon});
+      if (!box) return say('That stop could not be added.');
       sync();
-      if (temps.length >= TEMP_SLOTS) return say(`All ${TEMP_SLOTS} slots are full. Remove one first.`);
-      const s = {id: p.naptanId, name: p.commonName, letter: p.stopLetter?.startsWith('->') ? '' : p.stopLetter || '', towards, until: Date.now() + TEMP_HOURS * 3600000};
-      temps = [...temps, s]; sync(); save(); mark(); draw();
-      if (temps.length >= TEMP_SLOTS) closeFinder(); await load(s); draw(); loadTables();
+      if (forTemp && temps.length >= TEMP_SLOTS) return say(`All ${TEMP_SLOTS} slots are full. Remove one first.`);
+      change(() => { if (forTemp) temps.push({...box, until: Date.now() + TEMP_HOURS * 3600000}); else looseGroup().boxes.push(box); }, `Added ${box.name}`);
+      mark();
+      if (forTemp && temps.length >= TEMP_SLOTS) closeFinder();
+      await load(box); draw(); loadTables();
     };
     mark(); row.append(info, add); return row;
   }));
@@ -311,17 +521,41 @@ $('search').onsubmit = ev => {
       catch (e) { if (e.status === 404) e.friendly = 'That postcode was not found.'; throw e; }
       return nearby(p.result.latitude, p.result.longitude, 500, q.toUpperCase(), no);
     }
-    const r = await get(`${API}/StopPoint/Search/${encodeURIComponent(q)}?modes=bus`);
-    if (no !== findNo) return;
-    const seen = new Set(), places = (r.matches || []).filter(m => { const k = m.name + m.lat.toFixed(2) + m.lon.toFixed(2); return !seen.has(k) && seen.add(k); }).slice(0, 12);
+    // A link gives the stop's name, such as .../london/d/tayben-avenue. Some links hold TfL's own stop number.
+    const link = /https?:\/\/\S+/i.exec(q)?.[0] || (/citymapper\.com\/\S+/i.exec(q)?.[0]);
+    let words = q, exact = '';
+    if (link) {
+      const code = /490[A-Z0-9]{6,9}/.exec(link)?.[0];
+      if (code) {
+        const p = await get(`${API}/StopPoint/${code}`).catch(() => null);
+        const own = p && [p, ...(p.children || [])].find(x => x.naptanId === code) || p;
+        if (own?.lat) return nearby(own.lat, own.lon, 60, own.commonName, no, own.commonName);
+      }
+      const slug = /citymapper\.com\/[^?#\s]*?\/(?:d|stops?)\/([a-z0-9%'’_-]+)/i.exec(link)?.[1];
+      if (!slug) return say('That link has no stop name in it. Type the stop name instead.');
+      let name = slug; try { name = decodeURIComponent(slug); } catch {}
+      words = exact = plain(name);
+    }
+    let matches = [], parts = words.split(' ');
+    for (let tries = 0; parts.length && tries < 5; tries++, parts.pop()) {   // drop the last word until something matches
+      matches = (await get(`${API}/StopPoint/Search/${encodeURIComponent(parts.join(' '))}?modes=bus`)).matches || [];
+      if (no !== findNo) return;
+      if (matches.length || !link) break;
+    }
+    if (link) { const same = matches.filter(m => plain(m.name) === exact); if (same.length) matches = same; }
+    const home = groups.flatMap(g => g.boxes).find(b => b.lat);
+    const km = m => home ? Math.hypot((m.lat - home.lat) * 111.2, (m.lon - home.lon) * 69.2) : 0;
+    const seen = new Set(), places = matches.sort((a, b) => km(a) - km(b))
+      .filter(m => { const k = m.name + m.lat.toFixed(2) + m.lon.toFixed(2); return !seen.has(k) && seen.add(k); }).slice(0, 15);
     if (!places.length) return say('No stops matched. Try a shorter name or a postcode.');
-    if (places.length === 1) return nearby(places[0].lat, places[0].lon, 250, places[0].name, no);
-    say('Which one?');
+    if (places.length === 1) return nearby(places[0].lat, places[0].lon, 250, places[0].name, no, places[0].name);
+    say(`${places.length} places match. Which one?`);
     $('results').replaceChildren(...places.map(m => {
       const row = el('div', 'result'), info = el('div'), b = el('button', '', 'Show stops');
       info.append(el('strong', '', m.name));
       if (m.towards) info.append(el('div', 'small', 'Towards ' + m.towards));
-      b.onclick = () => find(n => nearby(m.lat, m.lon, 250, m.name, n));
+      if (home) info.append(el('div', 'small', `${km(m).toFixed(1)} km from ${home.name}`));
+      b.onclick = () => find(n => nearby(m.lat, m.lon, 250, m.name, n, m.name));
       row.append(info, b); return row;
     }));
   });
@@ -337,7 +571,9 @@ function closeFinder() { findNo++; $('finder').hidden = true; $('q').value = '';
 $('close').onclick = closeFinder;
 $('refresh').onclick = refresh;
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { draw(); refresh(); } });
-setInterval(() => { if (!document.hidden) refresh(); }, REFRESH_SECONDS * 1000);
+// With many stops, refresh a little less often to stay inside TfL's free limit.
+let last = Date.now();
+setInterval(() => { if (!document.hidden && Date.now() - last >= Math.max(REFRESH_SECONDS, stops.length * 2.4) * 1000 - 500) { last = Date.now(); refresh(); } }, 5000);
 setInterval(() => { if (!document.hidden) draw(); }, 10000);
 draw(); refresh();
 }
