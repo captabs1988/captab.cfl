@@ -23,7 +23,7 @@ h1{font-size:22px;margin:0;line-height:1.15}
 .top div{flex:1}
 header button{background:transparent;border-color:#ffffffa0;color:#fff}
 main{max-width:1200px;margin:auto;padding:12px}
-#finder{background:var(--panel);border-radius:12px;padding:14px;margin-bottom:12px}
+#finder{background:var(--panel);border-radius:12px;padding:14px;margin-top:10px}
 #finder h2{margin:0 0 8px;font-size:18px}
 form{display:flex;gap:8px}
 form button{flex:none}
@@ -32,9 +32,18 @@ form button{flex:none}
 .result{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .result:first-child{margin-top:10px}
 .result>div{flex:1}
-#board{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
-@media(min-width:700px){#board{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}}
+.pair,#temps{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#pairs{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.pair{gap:0;background:var(--panel);border-radius:10px}
+.pair .stop+.stop{border-left:2px solid var(--bg)}
 .stop{background:var(--panel);border-radius:10px;padding:8px 10px}
+.pair .stop{border-radius:0;background:none}
+main>h2{font-size:15px;margin:18px 2px 8px}
+#slots{display:flex;gap:8px;margin-top:8px}
+#slots:empty{display:none}
+#slots button{flex:1;border:1px dashed var(--soft);color:var(--soft)}
+.findhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+#finder .findhead h2{margin:0}
 .letter{flex:none;min-width:34px;height:34px;padding:0 6px;border-radius:17px;background:var(--red);color:#fff;display:grid;place-items:center;font-weight:700}
 .stop h2,.way{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stop h2{font-size:14px;margin:0;line-height:1.25}
@@ -45,9 +54,8 @@ form button{flex:none}
 .route{font-weight:800;min-width:46px;color:var(--due)}
 .mins{font-weight:700;font-variant-numeric:tabular-nums}
 .mins i{font-style:normal;font-weight:400;color:var(--soft)}
-.wide{grid-column:1/-1}
-.tools{display:flex;gap:6px;padding-top:6px}
-.tools button{flex:1;padding:0 4px;font-size:14px}
+.tools{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.tools button{padding:0 10px;font-size:14px}
 .warn{color:var(--due);font-size:14px;margin:4px 0}
 footer{padding:14px 4px;font-size:13px;color:var(--soft)}
 </style>
@@ -56,17 +64,19 @@ footer{padding:14px 4px;font-size:13px;color:var(--soft)}
 <header><div class="top">
   <div><h1>My bus board</h1><span id="status" role="status">Loading times</span></div>
   <button id="refresh">Refresh</button>
-  <button id="edit" aria-pressed="false">Edit</button>
 </div></header>
 <main>
+  <div id="pairs"></div>
+  <h2>Temporary stops (clear after 48 hours)</h2>
+  <div id="temps"></div>
+  <div id="slots"></div>
   <section id="finder" hidden>
-    <h2>Add a stop</h2>
+    <div class="findhead"><h2>Add a temporary stop</h2><button id="close">Close</button></div>
     <form id="search"><input id="q" aria-label="Stop name or postcode" placeholder="Stop name or postcode" autocomplete="off"><button>Search</button></form>
     <button id="near">Find stops near me</button>
     <p id="msg" role="status" hidden></p>
     <div id="results"></div>
   </section>
-  <div id="board"></div>
   <footer>Minutes to each bus. <b>Bold</b> is live, grey is from the timetable. Powered by TfL Open Data.</footer>
 </main>
 <script>
@@ -75,27 +85,37 @@ footer{padding:14px 4px;font-size:13px;color:var(--soft)}
 const REFRESH_SECONDS = 30;   // how often live times are fetched
 const SHOW = 3;              // how many buses to list for each route
 const FAR = 100;             // minutes; later than this shows a clock time instead
-const MAX_STOPS = 12;         // keeps the page inside TfL's free limit
-const STARTERS = [            // stops shown the first time the page opens
-  {id:'490000246L', name:'Uxbridge Station', letter:'L', towards:'Denham, Harefield, Northwood Or Ruislip'},
-  {id:'490000246N', name:'Uxbridge Station', letter:'N', towards:'Iver Or Hillingdon Hospital'},
-  {id:'490014095T', name:'Vine Street', letter:'T', towards:'Hayes End Or Hillingdon Hospital'}
+const TEMP_SLOTS = 3;        // temporary stops at the bottom
+const TEMP_HOURS = 48;       // how long each one stays
+// Each pair is one row: first bus on the left, the bus you change to on the right.
+// "only" lists the bus numbers to show.
+const PAIRS = [
+  [
+    {id: '490018823W', name: 'Turner Close', letter: '', towards: 'Uxbridge', only: ['U7']},
+    {id: '490009070S', name: 'Lees Road', letter: 'CC', towards: 'Stockley Park, Heathrow Or Hayes', only: ['U7', 'A10']}
+  ]
 ];
 // England bank holidays (buses run a Sunday timetable). Add new years here.
 const HOLIDAYS = ['2026-12-28','2027-01-01','2027-03-29','2027-05-03','2027-05-31','2027-08-30','2027-12-27','2027-12-28',
   '2028-01-03','2028-04-17','2028-05-01','2028-05-29','2028-08-28','2028-12-26'];
 const GOOD_FRIDAYS = ['2027-03-26','2028-04-14'];   // Saturday timetable
 // ---------------------------------------------
-const API = 'https://api.tfl.gov.uk', KEY = 'my-bus-board-stops';
+const API = 'https://api.tfl.gov.uk', KEY = 'my-bus-board-temporary';
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
-let stops = STARTERS;
-try { const s = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(s)) stops = s; } catch {}
+let temps = [];               // [{id, name, letter, towards, until}], kept on this phone only
+try { const t = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(t)) temps = t; } catch {}
+let stops = [];               // every stop on the page, once each
+function sync() {
+  temps = temps.filter(t => t.until > Date.now());
+  stops = [...new Map([...PAIRS.flat(), ...temps].map(s => [s.id, s])).values()];
+}
+sync();
 const live = {};              // stop id -> {buses, ok, at}
-let editing = false, busy = false, findNo = 0;
+let busy = false, findNo = 0;
 
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(stops)); } catch { say('This browser is not saving your stops. Turn off private browsing.'); } };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(temps)); } catch { say('This browser is not saving your stops. Turn off private browsing.'); } };
 const say = t => { $('msg').textContent = t; $('msg').hidden = !t; };
 
 async function get(url) {
@@ -116,7 +136,7 @@ async function load(stop) {
 
 async function refresh() {
   if (busy) return;
-  busy = true; $('refresh').disabled = true;
+  sync(); busy = true; $('refresh').disabled = true;
   await Promise.all(stops.map(load));
   busy = false; $('refresh').disabled = false;
   draw(); loadTables();
@@ -132,6 +152,7 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
 async function loadTables() {
   if (tableBusy) return;
   tableBusy = true;
+  for (const id in tables) if (!stops.some(s => s.id === id)) delete tables[id];
   for (const s of [...stops]) {
     const old = tables[s.id];
     if (old && Date.now() - old.at < (old.part ? DAY / 24 : 3 * DAY)) continue;
@@ -183,10 +204,8 @@ function scheduled(stopId, route, after) {
 
 const clock = t => new Date(t).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London'});
 
-function draw() {
-  const now = Date.now(), board = $('board'), cards = [];
-  stops.forEach((s, i) => {
-    const d = live[s.id], card = el('section', 'stop'), name = el('h2', '', s.name);
+function tile(s) {
+    const now = Date.now(), d = live[s.id], card = el('section', 'stop'), name = el('h2', '', s.name);
     name.title = s.name; card.append(name);
     card.append(el('div', 'way', [s.letter && 'Stop ' + s.letter, s.towards && 'to ' + s.towards].filter(Boolean).join(' ') || 'Bus stop'));
     if (d && !d.ok) card.append(el('p', 'warn', d.at ? `Live times stopped ${clock(d.at)}` : 'No live times'));
@@ -194,7 +213,8 @@ function draw() {
     const routes = {};        // route -> [{due, live}]
     Object.keys(tables[s.id]?.routes || {}).forEach(r => routes[r] = []);
     (d?.buses || []).filter(b => b.due > now - 30000).forEach(b => (routes[b.route] ||= []).push({due: b.due, live: true}));
-    let rows = Object.entries(routes).map(([route, list]) => {
+    const wanted = s.only ? s.only.map(r => [r, routes[r] || []]) : Object.entries(routes);
+    let rows = wanted.map(([route, list]) => {
       list.sort((a, b) => a.due - b.due); list = list.slice(0, SHOW);
       if (list.length < SHOW) {
         const last = list.at(-1)?.due, next = scheduled(s.id, route, last || now);
@@ -203,9 +223,12 @@ function draw() {
         list.push(...next.slice(0, SHOW - list.length).map(due => ({due})));
       }
       return {route, list: list.map(b => ({...b, m: Math.max(0, Math.floor((b.due - now) / 60000))}))};
-    }).filter(r => r.list.length).sort((a, b) => a.list[0].due - b.list[0].due);
-    const soon = rows.filter(r => r.list[0].m < FAR);
-    rows = soon.length ? soon : rows.slice(0, 1);
+    }).filter(r => r.list.length);
+    if (!s.only) {            // chosen buses always show, in the order chosen
+      rows.sort((a, b) => a.list[0].due - b.list[0].due);
+      const soon = rows.filter(r => r.list[0].m < FAR);
+      rows = soon.length ? soon : rows.slice(0, 1);
+    }
     if (!rows.length) card.append(el('p', 'small', !d || tableBusy || !tables[s.id] ? 'Loading' : 'No buses listed'));
     rows.forEach(({route, list}) => {
       const row = el('div', 'bus'), mins = el('span', 'mins');
@@ -215,20 +238,31 @@ function draw() {
       });
       row.append(el('span', 'route', route), mins); card.append(row);
     });
-    if (editing) {
-      const tools = el('div', 'tools'), up = el('button', '', 'Up'), rm = el('button', '', 'Remove');
-      up.disabled = i === 0;
-      up.onclick = () => { [stops[i - 1], stops[i]] = [stops[i], stops[i - 1]]; save(); draw(); };
-      rm.onclick = () => { stops = stops.filter(x => x.id !== s.id); save(); draw(); };
-      tools.append(up, rm); card.append(tools);
+    if (s.until) {
+      const tools = el('div', 'tools'), rm = el('button', '', 'Remove');
+      rm.setAttribute('aria-label', `Remove ${s.name}`);
+      rm.onclick = () => { temps = temps.filter(x => x.id !== s.id); sync(); save(); draw(); };
+      tools.append(el('span', 'small', `${Math.ceil((s.until - now) / 3600000)} h left`), rm); card.append(tools);
     }
-    cards.push(card);
-  });
-  if (!stops.length) cards.push(el('p', 'wide', 'No stops yet. Tap Edit, then search for your first stop.'));
-  board.replaceChildren(...cards);
+    return card;
+}
+
+function draw() {
+  const had = temps.length;
+  sync();
+  if (temps.length < had) save();
+  $('pairs').replaceChildren(...PAIRS.map(p => { const row = el('div', 'pair'); row.append(...p.map(tile)); return row; }));
+  $('temps').replaceChildren(...temps.map(tile));
+  const free = TEMP_SLOTS - temps.length;
+  if ($('slots').childElementCount !== free) $('slots').replaceChildren(...Array.from({length: free}, () => {
+    const b = el('button', '', '+ Add');
+    b.setAttribute('aria-label', 'Add a temporary stop');
+    b.onclick = () => { $('finder').hidden = false; $('q').focus(); $('finder').scrollIntoView({block: 'nearest'}); };
+    return b;
+  }));
 
   const states = stops.map(s => live[s.id]).filter(Boolean), good = states.filter(d => d.ok);
-  $('status').textContent = !states.length ? (stops.length ? 'Loading times' : 'No stops added')
+  $('status').textContent = !states.length ? 'Loading times'
     : !good.length ? 'Cannot reach TfL. Retrying.'
     : `Updated ${clock(Math.min(...good.map(d => d.at)))}` + (good.length < states.length ? ', some stops failed' : '');
 }
@@ -246,12 +280,14 @@ async function nearby(lat, lon, radius, label, no) {
     info.append(el('strong', '', p.commonName));
     if (towards) info.append(el('div', 'small', 'Towards ' + towards));
     info.append(el('div', 'small', p.lines.map(l => l.name).join(', ') + ` (${Math.round(p.distance)} m)`));
-    const mark = () => { const on = stops.some(s => s.id === p.naptanId); add.textContent = on ? 'Added' : 'Add'; add.disabled = on; };
+    const mark = () => { const on = temps.some(s => s.id === p.naptanId); add.textContent = on ? 'Added' : 'Add'; add.disabled = on; };
     add.setAttribute('aria-label', `Add ${p.commonName} ${p.indicator || ''}`);
     add.onclick = async () => {
-      if (stops.length >= MAX_STOPS) return say(`You can have up to ${MAX_STOPS} stops. Remove one first.`);
-      const s = {id: p.naptanId, name: p.commonName, letter: p.stopLetter?.startsWith('->') ? '' : p.stopLetter || '', towards};
-      stops = [...stops, s]; save(); mark(); draw(); await load(s); draw(); loadTables();
+      sync();
+      if (temps.length >= TEMP_SLOTS) return say(`All ${TEMP_SLOTS} slots are full. Remove one first.`);
+      const s = {id: p.naptanId, name: p.commonName, letter: p.stopLetter?.startsWith('->') ? '' : p.stopLetter || '', towards, until: Date.now() + TEMP_HOURS * 3600000};
+      temps = [...temps, s]; sync(); save(); mark(); draw();
+      if (temps.length >= TEMP_SLOTS) closeFinder(); await load(s); draw(); loadTables();
     };
     mark(); row.append(info, add); return row;
   }));
@@ -297,13 +333,8 @@ $('near').onclick = () => find(no => new Promise((ok, no2) => {
     () => no2({friendly: 'Location is off or blocked. Search by postcode.'}), {timeout: 10000, maximumAge: 60000});
 }));
 
-$('edit').onclick = () => {
-  editing = !editing;
-  $('edit').textContent = editing ? 'Done' : 'Edit';
-  $('edit').setAttribute('aria-pressed', editing);
-  $('finder').hidden = !editing;
-  draw();
-};
+function closeFinder() { findNo++; $('finder').hidden = true; $('q').value = ''; $('results').replaceChildren(); say(''); }
+$('close').onclick = closeFinder;
 $('refresh').onclick = refresh;
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { draw(); refresh(); } });
 setInterval(() => { if (!document.hidden) refresh(); }, REFRESH_SECONDS * 1000);
