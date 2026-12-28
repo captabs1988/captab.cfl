@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My bus board</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My buses">
+<meta name="theme-color" content="#c8102e">
+<style>
+:root{color-scheme:light dark;--red:#c8102e;--bg:light-dark(#fff,#141414);--panel:light-dark(#f3f1ef,#222);--ink:light-dark(#161616,#f5f5f5);--soft:light-dark(#595552,#b9b4b0);--line:light-dark(#dcd8d4,#3a3a3a);--due:light-dark(#b00d27,#ff8a96)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit;min-height:44px;border-radius:8px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-weight:600}
+input{width:100%;border:1px solid var(--soft);background:var(--bg);padding:0 12px}
+:focus-visible{outline:3px solid #2f80ed;outline-offset:2px}
+header{background:var(--red);color:#fff;padding:12px 16px}
+.top{max-width:1200px;margin:auto;display:flex;align-items:center;gap:10px}
+h1{font-size:22px;margin:0;line-height:1.15}
+#status{font-size:14px}
+.top div{flex:1}
+header button{background:transparent;border-color:#ffffffa0;color:#fff}
+main{max-width:1200px;margin:auto;padding:12px}
+#finder{background:var(--panel);border-radius:12px;padding:14px;margin-bottom:12px}
+#finder h2{margin:0 0 8px;font-size:18px}
+form{display:flex;gap:8px}
+form button{flex:none}
+#near{margin-top:8px;width:100%}
+#msg{margin:10px 0 0;color:var(--soft)}
+.result{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.result:first-child{margin-top:10px}
+.result>div{flex:1}
+#board{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));align-items:start}
+.stop{background:var(--panel);border-radius:12px;padding:10px 12px}
+.head{display:flex;gap:10px;align-items:center;margin-bottom:4px}
+.letter{flex:none;min-width:34px;height:34px;padding:0 6px;border-radius:17px;background:var(--red);color:#fff;display:grid;place-items:center;font-weight:700}
+.head h2{font-size:17px;margin:0;line-height:1.2}
+.small{font-size:14px;color:var(--soft)}
+.bus{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.route{font-weight:700;font-size:18px}
+.dest{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mins{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mins b{font-size:24px;line-height:1.1}
+.mins .due{color:var(--due)}
+.tools{display:flex;gap:8px;padding-top:8px}
+.tools button{flex:1}
+.warn{color:var(--due);font-size:14px;margin:4px 0}
+footer{padding:14px 4px;font-size:13px;color:var(--soft)}
+</style>
+</head>
+<body>
+<header><div class="top">
+  <div><h1>My bus board</h1><span id="status" role="status">Loading times</span></div>
+  <button id="refresh">Refresh</button>
+  <button id="edit" aria-pressed="false">Edit</button>
+</div></header>
+<main>
+  <section id="finder" hidden>
+    <h2>Add a stop</h2>
+    <form id="search"><input id="q" aria-label="Stop name or postcode" placeholder="Stop name or postcode" autocomplete="off"><button>Search</button></form>
+    <button id="near">Find stops near me</button>
+    <p id="msg" role="status" hidden></p>
+    <div id="results"></div>
+  </section>
+  <div id="board"></div>
+  <footer>Powered by TfL Open Data. Times are live predictions, updated every 30 seconds.</footer>
+</main>
+<script>
+{
+// ---------- Settings you can change ----------
+const REFRESH_SECONDS = 30;   // how often live times are fetched
+const MAX_STOPS = 12;         // keeps the page inside TfL's free limit
+const STARTERS = [            // stops shown the first time the page opens
+  {id:'490000246L', name:'Uxbridge Station', letter:'L', towards:'Denham, Harefield, Northwood Or Ruislip'},
+  {id:'490000246N', name:'Uxbridge Station', letter:'N', towards:'Iver Or Hillingdon Hospital'},
+  {id:'490014095T', name:'Vine Street', letter:'T', towards:'Hayes End Or Hillingdon Hospital'}
+];
+// ---------------------------------------------
+const API = 'https://api.tfl.gov.uk', KEY = 'my-bus-board-stops';
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+let stops = STARTERS;
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(s)) stops = s; } catch {}
+const live = {};              // stop id -> {buses, ok, at}
+let editing = false, busy = false, findNo = 0;
+
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(stops)); } catch { say('This browser is not saving your stops. Turn off private browsing.'); } };
+const say = t => { $('msg').textContent = t; $('msg').hidden = !t; };
+
+async function get(url) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 12000);
+  try {
+    const r = await fetch(url, {signal: c.signal, cache: 'no-store'});
+    if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), {status: r.status});
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+
+async function load(stop) {
+  try {
+    const a = await get(`${API}/StopPoint/${encodeURIComponent(stop.id)}/Arrivals`);
+    live[stop.id] = {ok: true, at: Date.now(), buses: a.map(b => ({route: b.lineName, dest: b.destinationName || b.towards || '', due: Date.parse(b.expectedArrival)})).filter(b => b.due)};
+  } catch { live[stop.id] = {...(live[stop.id] || {buses: null}), ok: false}; }
+}
+
+async function refresh() {
+  if (busy) return;
+  busy = true; $('refresh').disabled = true;
+  await Promise.all(stops.map(load));
+  busy = false; $('refresh').disabled = false;
+  draw();
+}
+
+const clock = t => new Date(t).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London'});
+
+function draw() {
+  const now = Date.now(), board = $('board'), cards = [];
+  stops.forEach((s, i) => {
+    const d = live[s.id], card = el('section', 'stop'), head = el('div', 'head'), title = el('div');
+    if (s.letter) head.append(el('span', 'letter', s.letter));
+    title.append(el('h2', '', s.name));
+    if (s.towards) title.append(el('div', 'small', 'Towards ' + s.towards));
+    head.append(title); card.append(head);
+
+    if (d && !d.ok) card.append(el('p', 'warn', d.at ? `Not updating. Times below are from ${clock(d.at)}.` : 'Could not load this stop. Trying again shortly.'));
+    if (!d) card.append(el('p', 'small', 'Loading'));
+    else if (d.buses) {
+      const groups = {};
+      d.buses.filter(b => b.due > now - 30000).sort((a, b) => a.due - b.due)
+        .forEach(b => (groups[b.route + '|' + b.dest] ||= []).push(b));
+      const rows = Object.values(groups);
+      if (!rows.length) card.append(el('p', 'small', 'No buses predicted right now.'));
+      rows.forEach(g => {
+        const row = el('div', 'bus'), m = g.slice(0, 3).map(b => Math.max(0, Math.floor((b.due - now) / 60000)));
+        const mins = el('div', 'mins');
+        mins.append(el('b', m[0] < 1 ? 'due' : '', m[0] < 1 ? 'Due' : m[0]));
+        if (m[0] >= 1) mins.append(' min');
+        if (m.length > 1) mins.append(el('div', 'small', 'then ' + m.slice(1).map(x => x || 'due').join(', ')));
+        row.append(el('span', 'route', g[0].route), el('span', 'dest', g[0].dest), mins);
+        card.append(row);
+      });
+    }
+    if (editing) {
+      const tools = el('div', 'tools'), up = el('button', '', 'Move up'), rm = el('button', '', 'Remove');
+      up.disabled = i === 0;
+      up.onclick = () => { [stops[i - 1], stops[i]] = [stops[i], stops[i - 1]]; save(); draw(); };
+      rm.onclick = () => { stops = stops.filter(x => x.id !== s.id); save(); draw(); };
+      tools.append(up, rm); card.append(tools);
+    }
+    cards.push(card);
+  });
+  if (!stops.length) cards.push(el('p', '', 'No stops yet. Tap Edit, then search for your first stop.'));
+  board.replaceChildren(...cards);
+
+  const states = stops.map(s => live[s.id]).filter(Boolean), good = states.filter(d => d.ok);
+  $('status').textContent = !states.length ? (stops.length ? 'Loading times' : 'No stops added')
+    : !good.length ? 'Cannot reach TfL. Retrying.'
+    : `Updated ${clock(Math.min(...good.map(d => d.at)))}` + (good.length < states.length ? ', some stops failed' : '');
+}
+
+// ---------- Finding stops ----------
+async function nearby(lat, lon, radius, label, no) {
+  const r = await get(`${API}/StopPoint?lat=${lat}&lon=${lon}&radius=${radius}&stopTypes=NaptanPublicBusCoachTram&modes=bus`);
+  if (no !== findNo) return;
+  const list = (r.stopPoints || []).filter(s => s.lines?.length).sort((a, b) => a.distance - b.distance).slice(0, 20);
+  say(list.length ? `Stops near ${label}` : `No bus stops found near ${label}.`);
+  $('results').replaceChildren(...list.map(p => {
+    const towards = p.additionalProperties?.find(x => x.key === 'Towards')?.value || '';
+    const row = el('div', 'result'), info = el('div'), add = el('button');
+    if (p.stopLetter && !p.stopLetter.startsWith('->')) row.append(el('span', 'letter', p.stopLetter));
+    info.append(el('strong', '', p.commonName));
+    if (towards) info.append(el('div', 'small', 'Towards ' + towards));
+    info.append(el('div', 'small', p.lines.map(l => l.name).join(', ') + ` (${Math.round(p.distance)} m)`));
+    const mark = () => { const on = stops.some(s => s.id === p.naptanId); add.textContent = on ? 'Added' : 'Add'; add.disabled = on; };
+    add.setAttribute('aria-label', `Add ${p.commonName} ${p.indicator || ''}`);
+    add.onclick = async () => {
+      if (stops.length >= MAX_STOPS) return say(`You can have up to ${MAX_STOPS} stops. Remove one first.`);
+      const s = {id: p.naptanId, name: p.commonName, letter: p.stopLetter?.startsWith('->') ? '' : p.stopLetter || '', towards};
+      stops = [...stops, s]; save(); mark(); draw(); await load(s); draw();
+    };
+    mark(); row.append(info, add); return row;
+  }));
+}
+
+async function find(job) {
+  const no = ++findNo;
+  $('results').replaceChildren(); say('Searching');
+  try { await job(no); }
+  catch (e) { if (no === findNo) say(e.friendly || 'Search failed. Check your connection and try again.'); }
+}
+
+$('search').onsubmit = ev => {
+  ev.preventDefault();
+  const q = $('q').value.trim();
+  if (!q) return;
+  find(async no => {
+    if (/^[a-z]{1,2}\d[a-z\d]?\s*\d[a-z]{2}$/i.test(q)) {
+      let p;
+      try { p = await get('https://api.postcodes.io/postcodes/' + encodeURIComponent(q)); }
+      catch (e) { if (e.status === 404) e.friendly = 'That postcode was not found.'; throw e; }
+      return nearby(p.result.latitude, p.result.longitude, 500, q.toUpperCase(), no);
+    }
+    const r = await get(`${API}/StopPoint/Search/${encodeURIComponent(q)}?modes=bus`);
+    if (no !== findNo) return;
+    const seen = new Set(), places = (r.matches || []).filter(m => { const k = m.name + m.lat.toFixed(2) + m.lon.toFixed(2); return !seen.has(k) && seen.add(k); }).slice(0, 12);
+    if (!places.length) return say('No stops matched. Try a shorter name or a postcode.');
+    if (places.length === 1) return nearby(places[0].lat, places[0].lon, 250, places[0].name, no);
+    say('Which one?');
+    $('results').replaceChildren(...places.map(m => {
+      const row = el('div', 'result'), info = el('div'), b = el('button', '', 'Show stops');
+      info.append(el('strong', '', m.name));
+      if (m.towards) info.append(el('div', 'small', 'Towards ' + m.towards));
+      b.onclick = () => find(n => nearby(m.lat, m.lon, 250, m.name, n));
+      row.append(info, b); return row;
+    }));
+  });
+};
+
+$('near').onclick = () => find(no => new Promise((ok, no2) => {
+  if (!navigator.geolocation) return no2({friendly: 'This browser has no location. Search by postcode.'});
+  navigator.geolocation.getCurrentPosition(p => nearby(p.coords.latitude, p.coords.longitude, 500, 'you', no).then(ok, no2),
+    () => no2({friendly: 'Location is off or blocked. Search by postcode.'}), {timeout: 10000, maximumAge: 60000});
+}));
+
+$('edit').onclick = () => {
+  editing = !editing;
+  $('edit').textContent = editing ? 'Done' : 'Edit';
+  $('edit').setAttribute('aria-pressed', editing);
+  $('finder').hidden = !editing;
+  draw();
+};
+$('refresh').onclick = refresh;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { draw(); refresh(); } });
+setInterval(() => { if (!document.hidden) refresh(); }, REFRESH_SECONDS * 1000);
+setInterval(() => { if (!document.hidden) draw(); }, 10000);
+draw(); refresh();
+}
+</script>
+</body>
+</html>
