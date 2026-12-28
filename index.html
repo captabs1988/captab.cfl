@@ -78,6 +78,13 @@ dialog h3{margin:14px 0 6px;font-size:15px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
 .chips button[aria-pressed=false]{text-decoration:line-through;color:var(--soft)}
+.edit{border:1px solid var(--line);border-radius:10px;margin-top:8px}
+.edit .pick{width:100%;background:none;border:0;padding:8px}
+.edit .chips{gap:6px;padding:0 8px 8px}
+.edit .chips button{padding:0 11px}
+.foot{position:sticky;bottom:-16px;margin:12px -16px -16px;padding:8px 16px 16px;background:var(--bg);border-top:1px solid var(--line)}
+.foot .two{margin-top:0}
+dialog>input{display:block}
 textarea{width:100%;height:110px;font:16px/1.3 monospace;color:inherit;background:var(--bg);border:1px solid var(--soft);border-radius:8px;padding:8px}
 #toast{position:fixed;z-index:30;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:480px;margin:auto;display:flex;align-items:center;gap:10px;justify-content:space-between;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 12px}
 #toast button{background:none;color:inherit;border-color:currentColor}
@@ -155,6 +162,7 @@ const LIBRARY = [
     {id: '490008117E', name: 'Hewens Road', letter: 'XA', towards: 'Hayes Or Southall', lat: 51.52704, lon: -0.43911, routes: '278 427 697 698 N207'}
   ]},
   {area: 'Hayes', stops: [
+    {id: '490008962E', name: 'Uxbridge County Court', letter: 'E', towards: 'Hayes Or Southall', lat: 51.52237, lon: -0.42012, routes: '90 195 278 427 696 697 698 H98 N207 SL8 U7'},
     {id: '490008962F', name: 'Uxbridge County Court', letter: 'F', towards: 'Hillingdon Or Uxbridge', lat: 51.5224, lon: -0.42079, routes: '278 427 697 698 H98 N207 SL8'},
     {id: '490015587E', name: 'Uxbridge County Court', letter: 'FF', towards: 'Charville Lane Or Yeading', lat: 51.52216, lon: -0.4202, routes: '90 195 696 U7'},
     {id: '490013979Q', name: 'Hayes / The Grapes', letter: 'Q', towards: 'Hayes Town', lat: 51.51825, lon: -0.40634, routes: '140 697 E6 N140 SL9'},
@@ -207,7 +215,7 @@ const MINE = 'my-bus-board-stops-b', BUILT_IN = LIBRARY.flatMap(a => a.stops.map
 const cleanAdded = list => (Array.isArray(list) ? list : []).map(cleanBox).filter(Boolean).map(({until, hide, ...b}) => b);
 const cleanGone = list => (Array.isArray(list) ? list : []).filter(x => typeof x === 'string');
 let added = cleanAdded(stored(MINE)?.added), gone = cleanGone(stored(MINE)?.gone);   // this phone's changes to panel B
-let picked = new Set(), joining = null;       // ticked stops, and the group they are for
+let picked = new Set();       // ticked stops in panel B
 let groups = cleanGroups(stored(BOARD) || FIRST);
 let temps = cleanTemps(stored(KEY));
 let stops = [];               // every stop on the page, once each
@@ -405,11 +413,11 @@ function draw() {
 // ---------- Panels ----------
 function open(panel) {
   for (const p of ['A', 'B']) { $('panel' + p).hidden = p !== panel; $('tab' + p).setAttribute('aria-selected', p === panel); }
-  if (panel === 'A') { picked.clear(); joining = null; }
+  if (panel === 'A') picked.clear();
   draw(); drawBar(); scrollTo(0, 0);
 }
 $('tabA').onclick = () => { closeFinder(); open('A'); };
-$('tabB').onclick = () => { closeFinder(); joining = null; open('B'); };
+$('tabB').onclick = () => { closeFinder(); open('B'); };
 
 const TICK = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg>';
 function drawLibrary() {
@@ -429,21 +437,17 @@ function drawLibrary() {
   const areas = LIBRARY.map(a => ({name: a.area, list: BUILT_IN.filter(b => a.stops.some(x => x.id === b.id) && !gone.includes(b.id))}));
   if (added.length) areas.unshift({name: 'Added by you', list: added});
   $('library').replaceChildren(...areas.filter(a => a.list.length).flatMap(a => [el('h3', '', a.name), ...a.list.map(row)]));
-  const g = groups.find(g => g.gid === joining);
-  $('hint').textContent = g ? `Tick the stops to add to group ${g.name}.` : 'Tick stops to make a group. Use the link icon at the top to add a new stop here.';
+  $('hint').textContent = 'Tick stops to make a group. Use the link icon at the top to add a new stop here.';
 }
 function drawBar() {
-  const n = picked.size, g = groups.find(g => g.gid === joining);
+  const n = picked.size;
   $('bar').hidden = $('panelB').hidden || !n;
   $('count').textContent = `${n} stop${n === 1 ? '' : 's'} ticked`;
-  $('make').textContent = g ? `Add to ${g.name}` : 'New group';
-  $('join').hidden = !!g || !groups.length; $('forget').hidden = !!g;
+  $('join').hidden = !groups.length;
 }
 const chosen = () => [...picked].map(id => library().find(s => s.id === id)).filter(Boolean).map(s => cleanBox({...s, hide: null}));   // in the order ticked
 function joinGroup(g) { sheet.close(); change(() => g.boxes.push(...chosen()), `Added to ${g.name}`); open('A'); refresh(); }
 $('make').onclick = () => {
-  const g = groups.find(g => g.gid === joining);
-  if (g) return joinGroup(g);
   const form = el('form'), input = el('input'), ok = el('button', 'main', 'Create');
   input.maxLength = 4; input.value = freeName(); input.autocomplete = 'off'; input.setAttribute('aria-label', 'Group name, up to 4 characters');
   form.append(input, ok);
@@ -467,7 +471,14 @@ $('forget').onclick = () => {
 const where = uid => { const g = groups.find(g => g.boxes.some(b => b.uid === uid)); return g && {g, i: g.boxes.findIndex(b => b.uid === uid), box: g.boxes.find(b => b.uid === uid)}; };
 function freeName() { let n = 1; while (groups.some(g => g.name === String(n))) n++; return String(n); }
 function newGroup(boxes) { const g = {gid: 'g' + nextId++, name: freeName(), boxes}; groups.push(g); return g; }
-function move(uid, target) {  // target: {gid}, {uid, after}, or {drop: 'new' | 'out'}
+function move(uid, target) {
+  const from = where(uid); if (!from || target.uid === uid) return draw();
+  const same = target.gid === from.g.gid || from.g.boxes.some(b => b.uid === target.uid);
+  if (same) return moveNow(uid, target);
+  if (target.drop === 'new' && from.g.boxes.length === 1) return draw();   // already alone in its group
+  takeOut(from.g, () => moveNow(uid, target));
+}
+function moveNow(uid, target) {  // target: {gid}, {uid, after}, or {drop: 'new' | 'out'}
   const from = where(uid); if (!from || target.uid === uid) return;
   change(() => {
     from.g.boxes.splice(from.i, 1);
@@ -535,11 +546,24 @@ $('board').addEventListener('contextmenu', ev => { if (ev.target.closest('.stop'
 
 // ---------- Pop-up panels ----------
 const sheet = $('sheet');
-sheet.onclick = ev => { if (ev.target === sheet) sheet.close(); };
+let holdOpen = false;         // while editing a group, a stray tap outside must not lose the changes
+sheet.onclick = ev => { if (ev.target === sheet && !holdOpen) sheet.close(); };
 const btn = (label, work) => { const b = el('button', '', label); b.type = 'button'; b.onclick = work; return b; };
 const pair = (...b) => { const d = el('div', 'two'); d.append(...b); return d; };
 const chips = list => { const d = el('div', 'chips'); d.append(...list); return d; };
-function show(...parts) { sheet.replaceChildren(...parts); if (!sheet.open) sheet.showModal(); }
+function show(...parts) { holdOpen = false; sheet.replaceChildren(...parts); if (!sheet.open) sheet.showModal(); }
+
+function areYouSure(message, yes, no = () => sheet.close()) {
+  const y = btn('Yes', () => { sheet.close(); yes(); }), n = btn('No', no);
+  y.className = 'main';
+  show(el('h2', '', 'Are you sure?'), el('p', '', message), pair(y, n));
+  holdOpen = true; n.focus();
+}
+// Taking the last stop out of a group deletes the group, so ask first.
+function takeOut(g, work) {
+  if (g.boxes.length > 1) return work();
+  areYouSure(`This is the last stop in group ${g.name}, so the group will be deleted.`, work, () => { sheet.close(); draw(); });
+}
 
 function boxSheet(uid) {
   const temp = temps.find(t => t.uid === uid), at = where(uid), s = temp || at?.box;
@@ -556,7 +580,7 @@ function boxSheet(uid) {
       ...groups.filter(g => g !== at.g).map(g => btn(g.name || '?', go({gid: g.gid}))),
       btn('New group', go({drop: 'new'}))]),
       pair(btn('Duplicate', () => { sheet.close(); change(() => at.g.boxes.splice(at.i + 1, 0, cleanBox(s)), 'Duplicated'); }),
-        btn('Remove', () => { sheet.close(); change(() => at.g.boxes.splice(at.i, 1), 'Removed'); })));
+        btn('Remove', () => { sheet.close(); takeOut(at.g, () => change(() => at.g.boxes.splice(at.i, 1), 'Removed')); })));
   } else parts.push(pair(btn('Remove', () => { sheet.close(); change(() => temps = temps.filter(t => t.uid !== uid), 'Removed'); })));
   parts.push(pair(btn('Done', () => sheet.close())));
   show(...parts);
@@ -564,17 +588,58 @@ function boxSheet(uid) {
 
 function groupSheet(gid) {
   const g = groups.find(g => g.gid === gid); if (!g) return;
-  const form = el('form'), input = el('input'), ok = el('button', '', 'Save');
-  input.maxLength = 4; input.value = g.name; input.autocomplete = 'off'; input.setAttribute('aria-label', 'Group name, up to 4 characters');
-  form.append(input, ok);
-  form.onsubmit = ev => { ev.preventDefault(); const n = input.value.trim(); if (n) change(() => g.name = n); sheet.close(); };
-  const named = groups, i = named.indexOf(g);
-  const swap = other => () => { sheet.close(); change(() => { const a = groups.indexOf(g), b = groups.indexOf(other); [groups[a], groups[b]] = [groups[b], groups[a]]; }, 'Moved'); };
-  const up = btn('Move up', swap(named[i - 1])), down = btn('Move down', swap(named[i + 1]));
-  up.disabled = !i; down.disabled = i === named.length - 1;
-  show(el('h2', '', 'Group name'), el('p', 'small', 'Up to 4 characters, such as 1, KNG or WORK.'), form, pair(up, down),
-    pair(btn('Add stops', () => { sheet.close(); closeFinder(); picked.clear(); joining = gid; open('B'); }),
-      btn('Delete group', () => { sheet.close(); change(() => groups = groups.filter(x => x !== g), `Group ${g.name} deleted`); })), pair(btn('Cancel', () => sheet.close())));
+  // A draft of the group: nothing changes until Save.
+  const rows = [...g.boxes.map(b => ({box: {...b}, on: true, was: true})),
+    ...library().filter(s => !g.boxes.some(b => b.id === s.id)).map(s => ({box: cleanBox({...s, hide: null}), on: false}))];
+  let name = g.name, ticks = 0, warn = '';
+  const i = groups.indexOf(g);
+
+  const apply = extra => {
+    const boxes = [...rows.filter(r => r.on && !r.order), ...rows.filter(r => r.on && r.order).sort((a, b) => a.order - b.order)].map(r => r.box);
+    if (!boxes.length) { warn = 'Tick at least one stop, or tap Delete group at the top.'; return paint(); }
+    sheet.close();
+    change(() => { g.name = name.trim() || g.name; g.boxes = boxes; extra?.(); }, 'Group saved');
+    refresh();
+  };
+  const swap = to => () => apply(() => { const a = groups.indexOf(g); [groups[a], groups[a + to]] = [groups[a + to], groups[a]]; });
+
+  const stopRow = r => {
+    const wrap = el('div', 'edit'), b = el('button', 'pick'), tick = el('span', 'tick'), info = el('div'), s = r.box;
+    b.type = 'button'; b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', r.on); b.dataset.row = rows.indexOf(r);
+    tick.innerHTML = TICK; b.append(tick);
+    if (s.letter) b.append(el('span', 'letter', s.letter));
+    info.append(el('strong', '', s.name));
+    if (s.towards) info.append(el('div', 'small', 'to ' + s.towards.replace(/ Or /g, ' or ')));
+    b.append(info);
+    b.onclick = () => { warn = ''; r.on = !r.on; r.order = r.on ? ++ticks : 0; paint(b.dataset.row); };
+    wrap.append(b);
+    if (r.on) {
+      const all = routesOf(s.id), set = (h, key) => { s.hide = h; paint(key); };
+      const list = all.map(x => { const on = !s.hide?.includes(x), key = b.dataset.row + x, c = btn(x, () => set(on ? [...(s.hide || []), x] : s.hide.filter(y => y !== x), key)); c.setAttribute('aria-pressed', on); c.dataset.row = key; return c; });
+      if (all.length > 2) { const every = !s.hide?.length, c = btn(every ? 'Hide all' : 'Show all', () => set(every ? all : [], b.dataset.row + '*')); c.dataset.row = b.dataset.row + '*'; list.push(c); }
+      wrap.append(chips(list));
+    }
+    return wrap;
+  };
+  const paint = focus => {
+    const top = sheet.scrollTop, input = el('input');
+    input.maxLength = 4; input.value = name; input.autocomplete = 'off'; input.setAttribute('aria-label', 'Group name, up to 4 characters');
+    input.oninput = () => name = input.value;
+    const up = btn('Move up', swap(-1)), down = btn('Move down', swap(1)), save = btn('Save', () => apply()), foot = el('div', 'foot');
+    up.disabled = !i; down.disabled = i === groups.length - 1; save.className = 'main';
+    if (warn) foot.append(el('p', 'warn', warn));
+    foot.append(pair(save, btn('Cancel', () => sheet.close())));
+    const del = btn('Delete group', () => { const back = sheet.scrollTop; areYouSure(`Group ${g.name} will be deleted. Its stops stay in panel B.`,
+        () => change(() => groups = groups.filter(x => x.gid !== gid), `Group ${g.name} deleted`), () => { paint(); sheet.scrollTop = back; }); });
+    const mine = rows.filter(r => r.was), more = rows.filter(r => !r.was);
+    show(el('h2', '', 'Edit group'), el('p', 'small', 'Name, up to 4 characters'), input, pair(up, down, del),
+      el('h3', '', 'Stops in this group'), el('p', 'small', 'Tap a stop to tick or untick it. Tap a bus number to show or hide it.'), ...mine.map(stopRow),
+      ...(more.length ? [el('h3', '', 'Add more stops'), ...more.map(stopRow)] : []),
+      foot);
+    holdOpen = true; sheet.scrollTop = top;
+    if (focus != null) sheet.querySelector(`[data-row="${focus}"]`)?.focus({preventScroll: true});
+  };
+  paint(); sheet.scrollTop = 0; document.activeElement?.blur();
 }
 
 // ---------- Backup ----------
