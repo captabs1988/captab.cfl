@@ -21,6 +21,7 @@ button{cursor:pointer;border:1px solid var(--line);background:var(--bg);padding:
 input{width:100%;border:1px solid var(--soft);background:var(--bg);padding:0 12px}
 :focus-visible{outline:3px solid #2f80ed;outline-offset:2px}
 header{background:var(--tone);color:#fff;padding:12px 16px}
+.top button:disabled{opacity:.5}
 .top{max-width:1200px;margin:auto;display:flex;align-items:center;gap:10px}
 h1{font-size:22px;margin:0;line-height:1.15}
 #status{font-size:14px}
@@ -38,8 +39,16 @@ form button{flex:none}
 #board{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));align-items:start}
 .group{background:var(--tint);border-radius:12px;padding:0 6px 6px}
 .gname{display:flex;align-items:center;gap:8px;width:100%;min-height:38px;border:0;background:none;padding:5px 4px;text-align:left}
-.gname b{background:var(--tone);color:#fff;border-radius:6px;padding:1px 9px;font-size:16px;overflow-wrap:anywhere}
-.gname span{margin-left:auto;flex:none;font-size:13px;font-weight:400;color:var(--soft)}
+.gname .names>b{background:var(--tone);color:#fff;border-radius:6px;padding:1px 9px;font-size:16px;overflow-wrap:anywhere}
+.gname .names{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;margin:0;flex:1;font-size:15px;color:var(--ink)}
+.gap{white-space:nowrap}
+.gap .long{color:light-dark(#b8001f,#ff8a96);font-weight:600}
+.gap .fine{color:light-dark(#0a5227,#7fd79d);font-weight:600}
+.gap .tight{color:var(--ink);font-weight:900}
+.pairrow{border:1px solid var(--line);border-radius:10px;margin-top:8px;padding:8px}
+.pairrow label{display:block;font-size:14px;color:var(--soft);margin-bottom:6px}
+select{width:100%;min-height:44px;border-radius:8px;border:1px solid var(--soft);background:var(--bg);color:var(--ink);padding:0 8px;font:inherit}
+.gname>span{margin-left:auto;flex:none;font-size:13px;font-weight:400;color:var(--soft)}
 .boxes{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}
 .stop{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #temps .stop{background:var(--panel)}
@@ -117,7 +126,8 @@ footer{padding:14px 4px;font-size:13px;color:var(--soft)}
 <header><div class="top">
   <div><h1>My bus board</h1><span id="status" role="status">Loading times</span></div>
   <button id="addlink" aria-label="Add a stop from a link" title="Add a stop from a link"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></button>
-  <button id="refresh">Refresh</button>
+  <button id="settings" aria-label="Settings" title="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+  <button id="refresh" aria-label="Refresh" title="Refresh"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5"/></svg></button>
 </div></header>
 <nav><div role="tablist">
   <button role="tab" id="tab-out" data-cat="out" aria-controls="panelA">Outbound</button>
@@ -226,7 +236,9 @@ function cleanBox(b) {
 }
 const CATS = {out: 'Outbound', in: 'Inbound', any: 'Neutral'}, NAME_MAX = 60;
 const cleanGroups = list => (Array.isArray(list) ? list : []).map(g => ({gid: 'g' + nextId++, name: text(g?.name, NAME_MAX), cat: CATS[g?.cat] ? g.cat : 'any', ...(g?.loose && {loose: true}),
-  boxes: (Array.isArray(g?.boxes) ? g.boxes : []).map(cleanBox).filter(Boolean)})).filter(g => g.boxes.length);
+  boxes: (Array.isArray(g?.boxes) ? g.boxes : []).map(cleanBox).filter(Boolean),
+  pairs: (Array.isArray(g?.pairs) ? g.pairs : []).filter(p => [p?.a, p?.b].every(x => /^\w{6,16}$/.test(x)) && [p.ar, p.br].every(x => /^\w{1,5}$/.test(x)))
+    .map(p => ({a: p.a, ar: p.ar, b: p.b, br: p.br, off: /^\w{6,16}$/.test(p.off) ? p.off : ''}))})).filter(g => g.boxes.length);
 const cleanTemps = list => (Array.isArray(list) ? list : []).map(cleanBox).filter(b => b?.until).slice(0, TEMP_SLOTS);
 const stored = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 
@@ -250,11 +262,17 @@ function sync() {
   // every stop on the board is in the Stops tab too; boxes with no group (older versions) now live only there
   for (const b of groups.flatMap(g => g.boxes)) if (!library().some(x => x.id === b.id)) keep(b);
   groups = groups.filter(g => g.boxes.length && !g.loose);
+  for (const g of groups) g.pairs = (g.pairs || []).filter(p => [p.a, p.b].every(id => g.boxes.some(b => b.id === id)));
   stops = [...new Map([...groups.flatMap(g => g.boxes), ...temps].map(s => [s.id, s])).values()];
 }
 sync();
 const live = {};              // stop id -> {buses, ok, at}
 let busy = false, again = false, findNo = 0;
+// How the gap between paired buses is worked out: 'real' (ride included) or 'simple' (one number minus the other)
+const SKEY = 'my-bus-board-settings';
+let gapMode = 'real';
+try { if (JSON.parse(localStorage.getItem(SKEY))?.gap === 'simple') gapMode = 'simple'; } catch {}
+function setGapMode(m) { gapMode = m === 'simple' ? 'simple' : 'real'; try { localStorage.setItem(SKEY, JSON.stringify({gap: gapMode})); } catch {} }
 let tab = 'out';              // 'out', 'in', 'any' or 'stops'
 const inTab = () => groups.filter(g => g.cat === tab);
 const onScreen = () => [...new Map([...inTab().flatMap(g => g.boxes), ...(tab === 'stops' ? [] : temps)].map(s => [s.id, s])).values()];
@@ -290,16 +308,16 @@ async function get(url) {
 async function load(stop) {
   try {
     const a = await get(`${API}/StopPoint/${encodeURIComponent(stop.id)}/Arrivals`);
-    live[stop.id] = {ok: true, at: Date.now(), buses: a.map(b => ({route: b.lineName, dest: b.destinationName || b.towards || '', due: Date.parse(b.expectedArrival)})).filter(b => b.due)};
+    live[stop.id] = {ok: true, at: Date.now(), buses: a.map(b => ({route: b.lineName, dest: b.destinationName || b.towards || '', bus: b.vehicleId, due: Date.parse(b.expectedArrival)})).filter(b => b.due)};
   } catch { live[stop.id] = {...(live[stop.id] || {buses: null}), ok: false}; }
 }
 
 async function refresh() {
   if (busy) { again = true; return; }
   sync(); busy = true; again = false; $('refresh').disabled = true;
-  await Promise.all(onScreen().map(load));
+  await Promise.all([...onScreen(), ...changeStops()].map(load));
   busy = false; $('refresh').disabled = false;
-  draw(); loadTables();
+  draw(); loadTables(); loadWays();
   if (again) refresh();       // the tab changed while loading
 }
 
@@ -324,7 +342,7 @@ async function loadTables() {
         const lines = [...new Set((info.lineGroup || []).filter(g => g.naptanIdReference === s.id).flatMap(g => g.lineIdentifier.map(x => x.toUpperCase())))];
         t = tables[s.id] = {at: Date.now(), lines, routes: {}, tried: {}};
       }
-      const shown = r => [...groups.flatMap(g => g.boxes), ...temps].some(b => b.id === s.id && !b.hide?.includes(r));
+      const shown = r => [...groups.flatMap(g => g.boxes), ...temps].some(b => b.id === s.id && !b.hide?.includes(r)) || groups.some(g => g.pairs.some(p => (p.a === s.id && p.ar === r) || (p.b === s.id && p.br === r)));
       for (const line of t.lines) {
         if (t.routes[line] || !shown(line) || Date.now() - (t.tried[line] || 0) < DAY / 24) continue;
         try {
@@ -366,6 +384,101 @@ function scheduled(stopId, route, after) {
 
 const clock = t => new Date(t).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London'});
 
+// Live buses first, then timetabled ones until there are n.
+function fillIn(stopId, route, list, n, now) {
+  list = list.sort((a, b) => a.due - b.due).slice(0, n);
+  if (list.length < n) {
+    const last = list.at(-1)?.due, next = scheduled(stopId, route, last || now);
+    // the live bus may be running a little early: do not count its own timetable slot twice
+    if (last && next.length > 1 && next[0] - last < Math.min(5 * 60000, (next[1] - next[0]) / 2)) next.shift();
+    list.push(...next.slice(0, n - list.length).map(due => ({due})));
+  }
+  return list;
+}
+const coming = (stopId, route, n, now) => fillIn(stopId, route,
+  (live[stopId]?.buses || []).filter(b => b.route === route && b.due > now - 30000).map(b => ({due: b.due, bus: b.bus, live: true})), n, now);
+
+// ---------- The gap between paired buses ----------
+// Where a bus goes after a stop, from its timetable: "stop|route" -> {at, stops: [[id, name, letter, minutes, lat, lon]]}
+const WKEY = 'my-bus-board-ways';
+let ways = {};
+try { ways = JSON.parse(localStorage.getItem(WKEY)) || {}; } catch {}
+const asking = {};
+const wayFresh = k => ways[k] && Date.now() - ways[k].at < (ways[k].stops.length ? 7 * DAY : DAY / 24);
+function getWay(id, route) {
+  const k = id + '|' + route;
+  if (wayFresh(k)) return Promise.resolve(ways[k]);
+  return asking[k] ||= (async () => {
+    try {
+      let stops = [];
+      try {
+        const r = await get(`${API}/Line/${encodeURIComponent(route.toLowerCase())}/Timetable/${encodeURIComponent(id)}`);
+        const info = new Map(Object.values(r).filter(Array.isArray).flat().filter(x => x?.id).map(x => [x.id, x])), seen = new Set();
+        for (const rt of r.timetable?.routes || []) for (const run of rt.stationIntervals || []) for (const i of run.intervals || []) {
+          const x = info.get(i.stopId);
+          if (!x || seen.has(i.stopId)) continue;
+          seen.add(i.stopId);
+          stops.push([i.stopId, x.name, x.stopLetter && !x.stopLetter.startsWith('->') ? x.stopLetter : '', i.timeToArrival, x.lat, x.lon]);
+        }
+      } catch (e) { if (!e.status) throw e; }
+      stops.sort((a, b) => a[3] - b[3]);
+      ways[k] = {at: Date.now(), stops};
+      try { localStorage.setItem(WKEY, JSON.stringify(ways)); } catch {}
+      return ways[k];
+    } finally { delete asking[k]; }
+  })();
+}
+async function loadWays() {
+  if (gapMode !== 'real') return;
+  const wanted = groups.flatMap(g => g.pairs.map(p => [p.a, p.ar])), keys = wanted.map(w => w.join('|'));
+  for (const k in ways) if (!keys.includes(k) && Date.now() - ways[k].at > DAY) delete ways[k];
+  let fresh = false;
+  for (const [a, r] of wanted) if (!wayFresh(a + '|' + r)) { try { await getWay(a, r); fresh = true; } catch { break; } }
+  if (fresh) refresh();       // now the change stops are known, get their live times
+}
+const metres = (a, b, c, d) => Math.hypot((a - c) * 111200, (b - d) * 69200);
+// The stop where you get off: the one chosen, or the one nearest the second bus. null = not known, false = the bus does not go near it.
+function getOff(p) {
+  const w = ways[p.a + '|' + p.ar]; if (!w) return null;
+  if (p.off) { const x = w.stops.find(x => x[0] === p.off); if (x) return x; }
+  const to = library().find(b => b.id === p.b); if (!to?.lat) return false;
+  const near = w.stops.map(x => [metres(x[4], x[5], to.lat, to.lon), x]).sort((a, b) => a[0] - b[0])[0];
+  return near && near[0] < 800 ? near[1] : false;
+}
+const changeStops = () => gapMode !== 'real' ? [] : [...new Set(inTab().flatMap(g => g.pairs.map(p => getOff(p)?.[0])))]
+  .filter(id => id && !onScreen().some(s => s.id === id)).map(id => ({id}));
+
+// Minutes from the first bus to the next one: [4], or [0, 9] when the first is too tight. rough = part of it is from the timetable.
+function gapOf(p) {
+  const now = Date.now(), first = coming(p.a, p.ar, 1, now)[0];
+  if (!first) return null;
+  let from = first.due, rough = !first.live, list = coming(p.b, p.br, 40, now), gaps;
+  if (gapMode === 'real') {
+    const off = getOff(p); if (!off) return null;
+    const same = first.bus && live[off[0]]?.buses?.filter(b => b.bus === first.bus && b.route === p.ar && b.due > first.due).sort((a, b) => a.due - b.due)[0];
+    if (same) from = same.due; else { from += off[3] * 60000; rough = true; }
+    list = list.filter(b => b.due >= from);
+    gaps = list.map(b => Math.floor((b.due - from) / 60000));
+  } else {                    // the same whole minutes as the boxes show
+    const m = t => Math.max(0, Math.floor((t - now) / 60000));
+    list = list.filter(b => m(b.due) >= m(from));
+    gaps = list.map(b => m(b.due) - m(from));
+  }
+  if (!gaps.length) return null;
+  const show = gaps[0] === 0 ? [0, ...gaps.filter(x => x > 0).slice(0, 1)] : [gaps[0]];
+  return {show, rough: rough || list.slice(0, show.length).some(b => !b.live)};
+}
+function gapTag(p, label) {
+  const t = el('span', 'gap', '('), g = gapOf(p);
+  if (label) t.append(`${p.ar} > ${p.br}: `);
+  if (!g) t.append('?');
+  else {
+    if (g.rough) t.append('~');
+    g.show.forEach((m, i) => { if (i) t.append(', '); t.append(el('b', m > 6 ? 'long' : m >= 3 ? 'fine' : 'tight', m >= FAR ? '99+' : m)); });
+  }
+  t.append(')'); return t;
+}
+
 function tile(s) {
     const now = Date.now(), d = live[s.id], card = el('section', 'stop'), name = el('h2', '', s.name);
     card.append(name);
@@ -381,13 +494,7 @@ function tile(s) {
     (d?.buses || []).filter(b => b.due > now - 30000).forEach(b => (routes[b.route] ||= []).push({due: b.due, live: true}));
     const wanted = Object.entries(routes).filter(([r]) => !s.hide?.includes(r));
     let rows = wanted.map(([route, list]) => {
-      list.sort((a, b) => a.due - b.due); list = list.slice(0, SHOW);
-      if (list.length < SHOW) {
-        const last = list.at(-1)?.due, next = scheduled(s.id, route, last || now);
-        // the live bus may be running a little early: do not count its own timetable slot twice
-        if (last && next.length > 1 && next[0] - last < Math.min(5 * 60000, (next[1] - next[0]) / 2)) next.shift();
-        list.push(...next.slice(0, SHOW - list.length).map(due => ({due})));
-      }
+      list = fillIn(s.id, route, list, SHOW, now);
       return {route, list: list.map(b => ({...b, m: Math.max(0, Math.floor((b.due - now) / 60000))}))};
     }).filter(r => r.list.length);
     rows.sort((a, b) => a.list[0].due - b.list[0].due);
@@ -416,7 +523,8 @@ function draw() {
   $('board').replaceChildren(...inTab().map(g => {
     const wrap = el('section', 'group'), head = el('button', 'gname'), boxes = el('div', 'boxes');
     wrap.dataset.gid = head.dataset.head = g.gid; wrap.dataset.cat = g.cat;
-    head.append(el('b', '', g.name || '?'), el('span', '', 'Edit group')); head.setAttribute('aria-label', `Edit group ${g.name}`); head.onclick = () => groupSheet(g.gid);
+    const names = el('span', 'names'); names.append(el('b', '', g.name || '?'), ...g.pairs.map(p => gapTag(p, g.pairs.length > 1)));
+    head.append(names, el('span', '', 'Edit group')); head.setAttribute('aria-label', `Edit group ${names.textContent}`); head.onclick = () => groupSheet(g.gid);
     boxes.append(...g.boxes.map(tile)); wrap.append(head, boxes); return wrap;
   }));
   if (!inTab().length && CATS[tab]) $('board').append(el('p', '', `No ${CATS[tab].toLowerCase()} groups yet. Open Stops, tick the ones you want, then tap New group. To move a group here, open it in its tab, tap Edit group and choose ${CATS[tab]}.`));
@@ -509,7 +617,7 @@ $('forget').onclick = () => {
 // ---------- Moving boxes ----------
 const where = uid => { const g = groups.find(g => g.boxes.some(b => b.uid === uid)); return g && {g, i: g.boxes.findIndex(b => b.uid === uid), box: g.boxes.find(b => b.uid === uid)}; };
 function freeName() { let n = 1; while (groups.some(g => g.name === String(n))) n++; return String(n); }
-function newGroup(boxes, cat = tab) { const g = {gid: 'g' + nextId++, name: freeName(), cat: CATS[cat] ? cat : 'any', boxes}; groups.push(g); return g; }
+function newGroup(boxes, cat = tab) { const g = {gid: 'g' + nextId++, name: freeName(), cat: CATS[cat] ? cat : 'any', boxes, pairs: []}; groups.push(g); return g; }
 function move(uid, target) {
   const from = where(uid); if (!from || target.uid === uid) return draw();
   const same = target.gid === from.g.gid || from.g.boxes.some(b => b.uid === target.uid);
@@ -631,13 +739,14 @@ function groupSheet(gid) {
   const rows = [...g.boxes.map(b => ({box: {...b}, on: true, was: true})),
     ...library().filter(s => !g.boxes.some(b => b.id === s.id)).map(s => ({box: cleanBox({...s, hide: null}), on: false}))];
   let name = g.name, cat = g.cat, ticks = 0, warn = '';
+  const pairs = g.pairs.map(p => ({...p}));
   const mates = groups.filter(x => x.cat === g.cat), i = mates.indexOf(g);
 
   const apply = extra => {
     const boxes = [...rows.filter(r => r.on && !r.order), ...rows.filter(r => r.on && r.order).sort((a, b) => a.order - b.order)].map(r => r.box);
     if (!boxes.length) { warn = 'Tick at least one stop, or tap Delete group at the top.'; return paint(); }
     sheet.close();
-    change(() => { g.name = name.trim() || g.name; g.cat = cat; g.boxes = boxes; extra?.(); }, cat === tab ? 'Group saved' : `Moved to ${CATS[cat]}`);
+    change(() => { g.name = name.trim() || g.name; g.cat = cat; g.boxes = boxes; g.pairs = pairs; extra?.(); }, cat === tab ? 'Group saved' : `Moved to ${CATS[cat]}`);
     if (cat !== tab) open(cat); else refresh();
   };
   const swap = to => () => apply(() => { const a = groups.indexOf(g), b = groups.indexOf(mates[i + to]); [groups[a], groups[b]] = [groups[b], groups[a]]; });
@@ -660,7 +769,42 @@ function groupSheet(gid) {
     }
     return wrap;
   };
+  const stopName = b => [b.name, b.letter].filter(Boolean).join(' ');
+  const pairRow = p => {
+    const wrap = el('div', 'pairrow'), on = rows.filter(r => r.on).map(r => r.box);
+    const busPick = (title, id, route, set) => {
+      const lab = el('label', '', title), sel = el('select'), now = id + '|' + route;
+      for (const b of new Map(on.map(b => [b.id, b])).values()) {
+        const o = el('optgroup'); o.label = [stopName(b), b.towards && 'to ' + b.towards.split(/,| or /i)[0]].filter(Boolean).join(' ');
+        for (const r of routesOf(b.id)) if (`${b.id}|${r}` === now || !on.filter(x => x.id === b.id).every(x => x.hide?.includes(r))) { const x = el('option', '', `${r} from ${stopName(b)}`); x.value = `${b.id}|${r}`; o.append(x); }
+        if (o.children.length) sel.append(o);
+      }
+      sel.value = now;
+      sel.onchange = () => { set(...sel.value.split('|')); paint(); };
+      lab.append(sel); return lab;
+    };
+    wrap.append(busPick('First bus', p.a, p.ar, (id, r) => { p.a = id; p.ar = r; p.off = ''; }), busPick('Then catch', p.b, p.br, (id, r) => { p.b = id; p.br = r; p.off = ''; }));
+    if (gapMode === 'real') {
+      const lab = el('label', '', 'Get off at'), sel = el('select'), way = ways[p.a + '|' + p.ar];
+      if (!wayFresh(p.a + '|' + p.ar)) { getWay(p.a, p.ar).then(() => { if (sheet.contains(wrap)) paint(); }, () => { if (sheet.contains(wrap)) sel.firstChild.textContent = 'No signal. Try again later.'; }); }
+      const auto = getOff({...p, off: ''}), first = el('option', '', !way ? 'Loading stops' : auto ? `Nearest: ${auto[1]} ${auto[2]} (${auto[3]} min ride)` : 'Choose a stop'); first.value = '';
+      sel.append(first, ...(way?.stops || []).map(x => { const o = el('option', '', `${x[1]} ${x[2]} (${x[3]} min ride)`); o.value = x[0]; return o; }));
+      sel.value = p.off; if (sel.selectedIndex < 0) sel.value = '';
+      sel.onchange = () => { p.off = sel.value; paint(); };
+      lab.append(sel); wrap.append(lab);
+      if (way && !getOff(p)) wrap.append(el('p', 'warn', way.stops.length ? `The ${p.ar} does not stop near that second bus. Choose where you get off, or check the direction.` : `TfL gives no route details for the ${p.ar} here. Simple difference in Settings still works.`));
+    }
+    wrap.append(btn('Remove pair', () => { pairs.splice(pairs.indexOf(p), 1); paint(); }));
+    return wrap;
+  };
+  const addPair = () => {
+    const pickFrom = b => b && routesOf(b.id).find(r => !b.hide?.includes(r)), on = rows.filter(r => r.on).map(r => r.box);
+    const a = on.find(pickFrom), b = on.find(x => x.id !== a?.id && pickFrom(x)) || a;
+    if (!a) { warn = 'Tick a stop and a bus first.'; return paint(); }
+    pairs.push({a: a.id, ar: pickFrom(a), b: b.id, br: pickFrom(b), off: ''}); paint();
+  };
   const paint = focus => {
+    for (const p of [...pairs]) if (![p.a, p.b].every(id => rows.some(r => r.on && r.box.id === id))) pairs.splice(pairs.indexOf(p), 1);   // its stop was unticked
     const top = sheet.scrollTop, input = el('input');
     input.maxLength = NAME_MAX; input.value = name; input.autocomplete = 'off'; input.setAttribute('aria-label', 'Group name');
     input.oninput = () => name = input.value;
@@ -673,6 +817,7 @@ function groupSheet(gid) {
     const mine = rows.filter(r => r.was), more = rows.filter(r => !r.was);
     show(el('h2', '', 'Edit group'), el('h3', '', 'Name'), input, el('h3', '', 'Type'), catPicker(cat, c => { cat = c; up.disabled = !i || cat !== g.cat; down.disabled = i === mates.length - 1 || cat !== g.cat; }), pair(up, down, del),
       el('h3', '', 'Stops in this group'), el('p', 'small', 'Tap a stop to tick or untick it. Tap a bus number to show or hide it.'), ...mine.map(stopRow),
+      el('h3', '', 'Paired buses'), el('p', 'small', 'The gap between each pair shows in brackets next to the group name.'), ...pairs.map(pairRow), pair(btn('Pair two buses', addPair)),
       ...(more.length ? [el('h3', '', 'Add more stops'), ...more.map(stopRow)] : []),
       foot);
     holdOpen = true; sheet.scrollTop = top;
@@ -680,6 +825,23 @@ function groupSheet(gid) {
   };
   paint(); sheet.scrollTop = 0; document.activeElement?.blur();
 }
+
+// ---------- Settings ----------
+$('settings').onclick = () => {
+  const modes = {real: ['Real change time', 'From when your first bus reaches the stop where you get off, to when the second bus leaves. Your ride is included.'],
+    simple: ['Simple difference', 'Just one number minus the other, such as 20 minus 14 = 6. Your ride is not included.']};
+  const box = el('div'); box.setAttribute('role', 'radiogroup'); box.setAttribute('aria-label', 'Time gap');
+  for (const m in modes) {
+    const b = el('button', 'pick'), tick = el('span', 'tick'), info = el('div');
+    b.type = 'button'; b.style.cssText = 'width:100%;margin-top:8px'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', gapMode === m);
+    tick.innerHTML = TICK; info.append(el('strong', '', modes[m][0]), el('div', 'small', modes[m][1])); b.append(tick, info);
+    b.onclick = () => { setGapMode(m); for (const x of box.children) x.setAttribute('aria-checked', x === b); draw(); refresh(); };
+    box.append(b);
+  }
+  const key = el('p', 'gap'); key.style.whiteSpace = 'normal';
+  key.append(el('b', 'tight', '0 to 2'), ' tight, ', el('b', 'fine', '3 to 6'), ' good, ', el('b', 'long', '7 or more'), ' long wait. ~ means part of it is from the timetable, not live.');
+  show(el('h2', '', 'Settings'), el('h3', '', 'Gap between paired buses, in minutes'), box, key, pair(btn('Done', () => sheet.close())));
+};
 
 // ---------- Backup ----------
 // Files are named by number, date and time: "Bus backup 3 - 2026-12-29 08-33.json"
@@ -698,7 +860,7 @@ function sayBackup() {
 }
 sayBackup();
 const two = n => String(n).padStart(2, '0');
-const backupText = (n, at) => JSON.stringify({busBoard: 1, number: n, saved: at, groups, temps, added, gone});
+const backupText = (n, at) => JSON.stringify({busBoard: 1, number: n, saved: at, groups, temps, added, gone, gap: gapMode});
 
 $('backup').onclick = async () => {
   const n = lastBackup.n + 1, at = Date.now(), d = new Date(at);
@@ -719,6 +881,7 @@ function useBackup(raw) {     // returns a message when the backup cannot be use
   if (!g.length && !tm.length) return 'That is not a full bus board backup. Try another one.';
   sheet.close();
   change(() => { groups = g; temps = tm; added = cleanAdded(b.added); gone = cleanGone(b.gone); }, Number.isInteger(b.number) ? `Backup ${b.number} restored` : 'Backup restored');
+  if (b.gap) setGapMode(b.gap);
   if (Number.isInteger(b.number) && b.number > lastBackup.n) noteBackup(b.number, Number(b.saved) || Date.now());   // carry on counting from here
   open(groups.some(x => x.cat === tab) ? tab : groups[0]?.cat || 'out'); refresh();
 }
@@ -849,7 +1012,7 @@ $('refresh').onclick = refresh;
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { draw(); refresh(); } });
 // With many stops, refresh a little less often to stay inside TfL's free limit.
 let last = Date.now();
-setInterval(() => { if (!document.hidden && Date.now() - last >= Math.max(REFRESH_SECONDS, onScreen().length * 2.4) * 1000 - 500) { last = Date.now(); refresh(); } }, 5000);
+setInterval(() => { if (!document.hidden && Date.now() - last >= Math.max(REFRESH_SECONDS, (onScreen().length + changeStops().length) * 2.4) * 1000 - 500) { last = Date.now(); refresh(); } }, 5000);
 setInterval(() => { if (!document.hidden) draw(); }, 10000);
 // Start on the tab used last, or the first one that has groups.
 const lastTab = (() => { try { return localStorage.getItem(LAST); } catch { return null; } })();
