@@ -238,7 +238,8 @@ const CATS = {out: 'Outbound', in: 'Inbound', any: 'Neutral'}, NAME_MAX = 60;
 const cleanGroups = list => (Array.isArray(list) ? list : []).map(g => ({gid: 'g' + nextId++, name: text(g?.name, NAME_MAX), cat: CATS[g?.cat] ? g.cat : 'any', ...(g?.loose && {loose: true}),
   boxes: (Array.isArray(g?.boxes) ? g.boxes : []).map(cleanBox).filter(Boolean),
   pairs: (Array.isArray(g?.pairs) ? g.pairs : []).filter(p => [p?.a, p?.b].every(x => /^\w{6,16}$/.test(x)) && [p.ar, p.br].every(x => /^\w{1,5}$/.test(x)))
-    .map(p => ({a: p.a, ar: p.ar, b: p.b, br: p.br, off: p.off === 'here' || /^\w{6,16}$/.test(p.off) ? p.off : ''}))})).filter(g => g.boxes.length);
+    .map(p => ({a: p.a, ar: p.ar, b: p.b, br: p.br, off: p.off === 'here' || /^\w{6,16}$/.test(p.off) ? p.off : ''})),
+  skip: (Array.isArray(g?.skip) ? g.skip : []).filter(k => /^\w{6,16}\|(\*|\w{1,5})\|\w{6,16}\|(\*|\w{1,5})$/.test(k)).slice(0, 500)})).filter(g => g.boxes.length);
 const cleanTemps = list => (Array.isArray(list) ? list : []).map(cleanBox).filter(b => b?.until).slice(0, TEMP_SLOTS);
 const stored = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 
@@ -428,7 +429,7 @@ function getWay(id, route) {
           seen.add(i.stopId);
           stops.push([i.stopId, x.name, x.stopLetter && !x.stopLetter.startsWith('->') ? x.stopLetter : '', i.timeToArrival, x.lat, x.lon]);
         }
-      } catch (e) { if (!e.status) throw e; }
+      } catch (e) { if (!e.status || e.status === 429) throw e; }
       stops.sort((a, b) => a[3] - b[3]);
       ways[k] = {at: Date.now(), stops};
       try { localStorage.setItem(WKEY, JSON.stringify(ways)); } catch {}
@@ -438,12 +439,43 @@ function getWay(id, route) {
 }
 async function loadWays() {
   if (gapMode !== 'real') return;
-  const wanted = groups.flatMap(g => g.pairs.map(p => [p.a, p.ar])), keys = wanted.map(w => w.join('|'));
+  const wanted = [...new Map(groups.flatMap(pairsOf).map(p => [p.a + '|' + p.ar, [p.a, p.ar]])).values()], keys = wanted.map(w => w.join('|'));
   for (const k in ways) if (!keys.includes(k) && Date.now() - ways[k].at > DAY) delete ways[k];
   let fresh = false;
   for (const [a, r] of wanted) if (!wayFresh(a + '|' + r)) { try { await getWay(a, r); fresh = true; } catch { break; } }
   if (fresh) refresh();       // now the change stops are known, get their live times
 }
+// By default each stop is paired with the next one in the group: the first bus to arrive, then the first bus to leave after it.
+// g.skip lists what is switched off: one bus pair (stop|bus|stop|bus) or two whole stops (stop|*|stop|*).
+// g.pairs holds extra pairs added by hand.
+const pairKey = p => [p.a, p.ar, p.b, p.br].join('|');
+const linkKey = l => `${l.from.id}|*|${l.to.id}|*`;
+function busesIn(box) {       // the bus numbers a box is showing
+  const all = routesOf(box.id), now = Date.now();
+  if (box.hide) return all.filter(r => !box.hide.includes(r));
+  return all.filter(r => { const x = coming(box.id, r, 1, now)[0]; return x && x.due - now < FAR * 60000; });
+}
+function linksOf(boxes, byHand) {
+  const out = new Map();
+  boxes.slice(1).forEach((b, i) => {
+    let from = boxes[i], to = b; if (from.id === to.id) return;
+    const goes = (x, y) => byHand.some(p => p.a === x.id && p.b === y.id);
+    if (goes(to, from) && !goes(from, to)) [from, to] = [to, from];      // a pair made by hand shows which stop comes first
+    const pairs = [];
+    for (const ar of busesIn(from)) for (const br of busesIn(to)) if (ar !== br) {
+      const p = {a: from.id, ar, b: to.id, br, off: ''};
+      pairs.push(byHand.find(x => pairKey(x) === pairKey(p)) || p);
+    }
+    const l = {from, to, pairs}; if (pairs.length) out.set(linkKey(l), l);
+  });
+  return [...out.values()];
+}
+const extraPairs = (links, byHand) => { const own = new Set(links.flatMap(l => l.pairs.map(pairKey))); return byHand.filter(p => !own.has(pairKey(p))); };
+function pairedLinks(g) {
+  return linksOf(g.boxes, g.pairs).filter(l => !g.skip.includes(linkKey(l)))
+    .map(l => ({...l, pairs: l.pairs.filter(p => !g.skip.includes(pairKey(p)))})).filter(l => l.pairs.length);
+}
+const pairsOf = g => [...pairedLinks(g).flatMap(l => l.pairs), ...extraPairs(linksOf(g.boxes, g.pairs), g.pairs)];
 const metres = (a, b, c, d) => Math.hypot((a - c) * 111200, (b - d) * 69200);
 // The stop where you get off: the one chosen, or the one nearest the second bus. HERE = the two stops are together, or no ride is known.
 const HERE = ['', '', '', 0];
@@ -457,7 +489,7 @@ function getOff(p) {
   const near = w.stops.map(x => [metres(x[4], x[5], to.lat, to.lon), x]).sort((a, b) => a[0] - b[0])[0];
   return near && near[0] < 800 ? near[1] : HERE;
 }
-const changeStops = () => gapMode !== 'real' ? [] : [...new Set(inTab().flatMap(g => g.pairs.map(p => getOff(p)?.[0])))]
+const changeStops = () => gapMode !== 'real' ? [] : [...new Set(inTab().flatMap(g => pairsOf(g).map(p => getOff(p)?.[0])))]
   .filter(id => id && !onScreen().some(s => s.id === id)).map(id => ({id}));
 
 // Minutes from the first bus to the next one: [4], or [0, 9] when the first is too tight. rough = part of it is from the timetable.
@@ -480,8 +512,27 @@ function gapOf(p) {
   const show = gaps[0] === 0 ? [0, ...gaps.filter(x => x > 0).slice(0, 1)] : [gaps[0]];
   return {show, rough: rough || list.slice(0, show.length).some(b => !b.live)};
 }
-function gapTag(p, label) {
-  const t = el('span', 'gap', '('), g = gapOf(p);
+// The first bus to arrive at one stop, with the first bus to leave the next stop after it
+function linkGap(l) {
+  const now = Date.now(), firsts = [...new Set(l.pairs.map(p => p.ar))].map(ar => ({ar, bus: coming(l.from.id, ar, 1, now)[0]}))
+    .filter(x => x.bus && x.bus.due - now < FAR * 60000).sort((a, b) => a.bus.due - b.bus.due);
+  for (const {ar} of firsts) {
+    const found = l.pairs.filter(p => p.ar === ar).map(p => ({p, gap: gapOf(p)})).filter(x => x.gap && x.gap.show[0] < FAR).sort((a, b) => a.gap.show[0] - b.gap.show[0]);
+    if (!found.length) continue;
+    const all = found.flatMap(x => x.gap.show).sort((a, b) => a - b), next = all.find(m => m > 0);
+    const show = all[0] > 0 ? [all[0]] : next === undefined ? [0] : [0, next];
+    return {p: found[0].p, gap: {show, rough: found[0].gap.rough}};
+  }
+  return null;
+}
+function gapTags(g) {
+  const links = pairedLinks(g), extra = extraPairs(linksOf(g.boxes, g.pairs), g.pairs);
+  const list = [...links.map(linkGap).filter(Boolean), ...extra.map(p => ({p, gap: gapOf(p)}))];
+  const label = links.length + extra.length > 1 || links.some(l => l.pairs.length > 1);      // say which buses when there is a choice
+  return list.map(({p, gap}) => gapTag(p, label, gap));
+}
+function gapTag(p, label, g) {
+  const t = el('span', 'gap', '(');
   if (label) t.append(`${p.ar} > ${p.br}: `);
   if (!g) t.append('?');
   else {
@@ -535,7 +586,7 @@ function draw() {
   $('board').replaceChildren(...inTab().map(g => {
     const wrap = el('section', 'group'), head = el('button', 'gname'), boxes = el('div', 'boxes');
     wrap.dataset.gid = head.dataset.head = g.gid; wrap.dataset.cat = g.cat;
-    const names = el('span', 'names'); names.append(el('b', '', g.name || '?'), ...g.pairs.map(p => gapTag(p, g.pairs.length > 1)));
+    const names = el('span', 'names'); names.append(el('b', '', g.name || '?'), ...gapTags(g));
     head.append(names, el('span', '', 'Edit group')); head.setAttribute('aria-label', `Edit group ${names.textContent}`); head.onclick = () => groupSheet(g.gid);
     boxes.append(...g.boxes.map(tile)); wrap.append(head, boxes); return wrap;
   }));
@@ -629,7 +680,7 @@ $('forget').onclick = () => {
 // ---------- Moving boxes ----------
 const where = uid => { const g = groups.find(g => g.boxes.some(b => b.uid === uid)); return g && {g, i: g.boxes.findIndex(b => b.uid === uid), box: g.boxes.find(b => b.uid === uid)}; };
 function freeName() { let n = 1; while (groups.some(g => g.name === String(n))) n++; return String(n); }
-function newGroup(boxes, cat = tab) { const g = {gid: 'g' + nextId++, name: freeName(), cat: CATS[cat] ? cat : 'any', boxes, pairs: []}; groups.push(g); return g; }
+function newGroup(boxes, cat = tab) { const g = {gid: 'g' + nextId++, name: freeName(), cat: CATS[cat] ? cat : 'any', boxes, pairs: [], skip: []}; groups.push(g); return g; }
 function move(uid, target) {
   const from = where(uid); if (!from || target.uid === uid) return draw();
   const same = target.gid === from.g.gid || from.g.boxes.some(b => b.uid === target.uid);
@@ -752,13 +803,16 @@ function groupSheet(gid) {
     ...library().filter(s => !g.boxes.some(b => b.id === s.id)).map(s => ({box: cleanBox({...s, hide: null}), on: false}))];
   let name = g.name, cat = g.cat, ticks = 0, warn = '';
   const pairs = g.pairs.map(p => ({...p}));
+  let skip = [...g.skip];
+  const repeats = new Set(gapMode === 'real' ? [] : pairs.filter(p => !extraPairs(linksOf(g.boxes, pairs), pairs).includes(p)));   // already covered by the automatic pairs
   const mates = groups.filter(x => x.cat === g.cat), i = mates.indexOf(g);
 
+  const draftBoxes = () => [...rows.filter(r => r.on && !r.order), ...rows.filter(r => r.on && r.order).sort((a, b) => a.order - b.order)].map(r => r.box);
   const apply = extra => {
-    const boxes = [...rows.filter(r => r.on && !r.order), ...rows.filter(r => r.on && r.order).sort((a, b) => a.order - b.order)].map(r => r.box);
+    const boxes = draftBoxes();
     if (!boxes.length) { warn = 'Tick at least one stop, or tap Delete group at the top.'; return paint(); }
     sheet.close();
-    change(() => { g.name = name.trim() || g.name; g.cat = cat; g.boxes = boxes; g.pairs = pairs; extra?.(); }, cat === tab ? 'Group saved' : `Moved to ${CATS[cat]}`);
+    change(() => { g.name = name.trim() || g.name; g.cat = cat; g.boxes = boxes; g.pairs = pairs; g.skip = skip; extra?.(); }, cat === tab ? 'Group saved' : `Moved to ${CATS[cat]}`);
     if (cat !== tab) open(cat); else refresh();
   };
   const swap = to => () => apply(() => { const a = groups.indexOf(g), b = groups.indexOf(mates[i + to]); [groups[a], groups[b]] = [groups[b], groups[a]]; });
@@ -809,6 +863,18 @@ function groupSheet(gid) {
     wrap.append(btn('Remove pair', () => { pairs.splice(pairs.indexOf(p), 1); paint(); }));
     return wrap;
   };
+  // The automatic pairs as buttons: red = paired, crossed out = not paired
+  const autoList = () => {
+    const links = linksOf(draftBoxes(), pairs), parts = [];
+    if (!links.length) return [el('p', 'small', 'Tick two stops with buses due and they pair up by themselves.')];
+    const flip = (k, text) => { const on = !skip.includes(k), b = btn(text, () => { skip = on ? [...skip, k] : skip.filter(x => x !== k); paint('p' + k); }); b.dataset.row = 'p' + k; b.setAttribute('aria-pressed', on); return b; };
+    for (const l of links) {
+      const k = linkKey(l), on = !skip.includes(k);
+      parts.push(el('p', 'small', `First ${stopName(l.from)}, then ${stopName(l.to)}`),
+        chips([flip(k, 'All buses'), ...(on ? l.pairs.map(p => flip(pairKey(p), `${p.ar} > ${p.br}`)) : [])]));
+    }
+    return parts;
+  };
   const addPair = () => {
     const pickFrom = b => b && routesOf(b.id).find(r => !b.hide?.includes(r)), on = rows.filter(r => r.on).map(r => r.box);
     const a = on.find(pickFrom), b = on.find(x => x.id !== a?.id && pickFrom(x)) || a;
@@ -829,7 +895,7 @@ function groupSheet(gid) {
     const mine = rows.filter(r => r.was), more = rows.filter(r => !r.was);
     show(el('h2', '', 'Edit group'), el('h3', '', 'Name'), input, el('h3', '', 'Type'), catPicker(cat, c => { cat = c; up.disabled = !i || cat !== g.cat; down.disabled = i === mates.length - 1 || cat !== g.cat; }), pair(up, down, del),
       el('h3', '', 'Stops in this group'), el('p', 'small', 'Tap a stop to tick or untick it. Tap a bus number to show or hide it.'), ...mine.map(stopRow),
-      el('h3', '', 'Paired buses'), el('p', 'small', 'The gap between each pair shows in brackets next to the group name.'), ...pairs.map(pairRow), pair(btn('Pair two buses', addPair)),
+      el('h3', '', 'Paired buses'), el('p', 'small', 'All buses are paired for you. Tap one to unpair it. The gap shows in brackets next to the group name.'), ...autoList(), ...(pairs.some(p => !repeats.has(p)) ? [el('h3', '', 'Pairs you added')] : []), ...pairs.filter(p => !repeats.has(p)).map(pairRow), pair(btn('Add another pair', addPair)),
       ...(more.length ? [el('h3', '', 'Add more stops'), ...more.map(stopRow)] : []),
       foot);
     holdOpen = true; sheet.scrollTop = top;
@@ -1027,7 +1093,7 @@ let last = Date.now();
 setInterval(() => { if (!document.hidden && Date.now() - last >= Math.max(REFRESH_SECONDS, (onScreen().length + changeStops().length) * 2.4) * 1000 - 500) { last = Date.now(); refresh(); } }, 5000);
 setInterval(() => { if (!document.hidden) draw(); }, 10000);
 // Phones keep an old copy of the page for a while, so look for a newer one and offer it.
-const VERSION = '2026-12-29.1';   // change this with every update
+const VERSION = '2026-12-29.2';   // change this with every update
 $('version').textContent = `Version ${VERSION}.`;
 let lookedAt = 0;
 async function lookForUpdate() {
