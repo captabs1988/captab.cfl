@@ -150,7 +150,7 @@ footer{padding:14px 4px;font-size:13px;color:var(--soft)}
   <h2>Backup</h2>
   <div class="two"><button id="backup">Save backup</button><button id="restore">Restore backup</button></div>
   <p class="small" id="lastbackup"></p>
-  <footer>Tap a box to choose buses, copy, move or remove it. Hold and drag to rearrange. Minutes to each bus: <b>bold</b> is live, grey is from the timetable. Powered by TfL Open Data.</footer>
+  <footer>Tap a box to choose buses, copy, move or remove it. Hold and drag to rearrange. Minutes to each bus: <b>bold</b> is live, grey is from the timetable. Powered by TfL Open Data. <span id="version"></span></footer>
   </section>
   <section id="panelB" role="tabpanel" hidden>
     <p class="small" id="hint"></p>
@@ -282,11 +282,11 @@ function save() {
   catch { toast('This browser is not saving your stops. Turn off private browsing.'); }
 }
 let toastTimer;
-function toast(message, undo) {
+function toast(message, undo, action = 'Undo') {
   const box = $('toast'); clearTimeout(toastTimer);
   box.replaceChildren(el('span', '', message));
-  if (undo) { const b = el('button', '', 'Undo'); b.onclick = () => { box.hidden = true; undo(); }; box.append(b); }
-  box.hidden = false; toastTimer = setTimeout(() => box.hidden = true, 7000);
+  if (undo) { const b = el('button', '', action); b.onclick = () => { box.hidden = true; undo(); }; box.append(b); }
+  box.hidden = false; toastTimer = setTimeout(() => box.hidden = true, undo && action !== 'Undo' ? 30000 : 7000);
 }
 // Make a change, save it, and offer Undo when a message is given.
 function change(work, message) {
@@ -795,7 +795,7 @@ function groupSheet(gid) {
       sel.onchange = () => { set(...sel.value.split('|')); paint(); };
       lab.append(sel); return lab;
     };
-    wrap.append(busPick('First bus', p.a, p.ar, (id, r) => { p.a = id; p.ar = r; p.off = ''; }), busPick('Then catch', p.b, p.br, (id, r) => { p.b = id; p.br = r; p.off = ''; }));
+    wrap.append(busPick('First bus', p.a, p.ar, (id, r) => { p.a = id; p.ar = r; p.off = ''; }), busPick('Second bus', p.b, p.br, (id, r) => { p.b = id; p.br = r; p.off = ''; }));
     if (gapMode === 'real') {
       const lab = el('label', '', 'Ride to count'), sel = el('select'), way = ways[p.a + '|' + p.ar];
       if (!wayFresh(p.a + '|' + p.ar)) { getWay(p.a, p.ar).then(() => { if (sheet.contains(wrap)) paint(); }, () => { if (sheet.contains(wrap)) sel.firstChild.textContent = 'No signal. Try again later.'; }); }
@@ -1026,6 +1026,21 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { dr
 let last = Date.now();
 setInterval(() => { if (!document.hidden && Date.now() - last >= Math.max(REFRESH_SECONDS, (onScreen().length + changeStops().length) * 2.4) * 1000 - 500) { last = Date.now(); refresh(); } }, 5000);
 setInterval(() => { if (!document.hidden) draw(); }, 10000);
+// Phones keep an old copy of the page for a while, so look for a newer one and offer it.
+const VERSION = '2026-12-29.1';   // change this with every update
+$('version').textContent = `Version ${VERSION}.`;
+let lookedAt = 0;
+async function lookForUpdate() {
+  if (Date.now() - lookedAt < 60000) return;
+  lookedAt = Date.now();
+  try {
+    const r = await fetch(`${location.pathname}?check=${lookedAt}`, {cache: 'no-store'}), found = r.ok && /const VERSION = '([\w.-]+)'/.exec(await r.text())?.[1];
+    if (found && found !== VERSION) toast('A newer version is ready', () => location.replace(`${location.pathname}?v=${found}`), 'Update');
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) lookForUpdate(); });
+setTimeout(lookForUpdate, 3000);
+
 // Start on the tab used last, or the first one that has groups.
 const lastTab = (() => { try { return localStorage.getItem(LAST); } catch { return null; } })();
 const has = c => groups.some(g => g.cat === c);
