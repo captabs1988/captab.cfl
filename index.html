@@ -238,7 +238,7 @@ const CATS = {out: 'Outbound', in: 'Inbound', any: 'Neutral'}, NAME_MAX = 60;
 const cleanGroups = list => (Array.isArray(list) ? list : []).map(g => ({gid: 'g' + nextId++, name: text(g?.name, NAME_MAX), cat: CATS[g?.cat] ? g.cat : 'any', ...(g?.loose && {loose: true}),
   boxes: (Array.isArray(g?.boxes) ? g.boxes : []).map(cleanBox).filter(Boolean),
   pairs: (Array.isArray(g?.pairs) ? g.pairs : []).filter(p => [p?.a, p?.b].every(x => /^\w{6,16}$/.test(x)) && [p.ar, p.br].every(x => /^\w{1,5}$/.test(x)))
-    .map(p => ({a: p.a, ar: p.ar, b: p.b, br: p.br, off: /^\w{6,16}$/.test(p.off) ? p.off : ''}))})).filter(g => g.boxes.length);
+    .map(p => ({a: p.a, ar: p.ar, b: p.b, br: p.br, off: p.off === 'here' || /^\w{6,16}$/.test(p.off) ? p.off : ''}))})).filter(g => g.boxes.length);
 const cleanTemps = list => (Array.isArray(list) ? list : []).map(cleanBox).filter(b => b?.until).slice(0, TEMP_SLOTS);
 const stored = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 
@@ -269,10 +269,10 @@ sync();
 const live = {};              // stop id -> {buses, ok, at}
 let busy = false, again = false, findNo = 0;
 // How the gap between paired buses is worked out: 'real' (ride included) or 'simple' (one number minus the other)
-const SKEY = 'my-bus-board-settings';
-let gapMode = 'real';
-try { if (JSON.parse(localStorage.getItem(SKEY))?.gap === 'simple') gapMode = 'simple'; } catch {}
-function setGapMode(m) { gapMode = m === 'simple' ? 'simple' : 'real'; try { localStorage.setItem(SKEY, JSON.stringify({gap: gapMode})); } catch {} }
+const SKEY = 'my-bus-board-gap';
+let gapMode = 'simple';
+try { if (JSON.parse(localStorage.getItem(SKEY))?.gap === 'real') gapMode = 'real'; } catch {}
+function setGapMode(m) { gapMode = m === 'real' ? 'real' : 'simple'; try { localStorage.setItem(SKEY, JSON.stringify({gap: gapMode})); } catch {} }
 let tab = 'out';              // 'out', 'in', 'any' or 'stops'
 const inTab = () => groups.filter(g => g.cat === tab);
 const onScreen = () => [...new Map([...inTab().flatMap(g => g.boxes), ...(tab === 'stops' ? [] : temps)].map(s => [s.id, s])).values()];
@@ -306,16 +306,24 @@ async function get(url) {
 }
 
 async function load(stop) {
-  try {
-    const a = await get(`${API}/StopPoint/${encodeURIComponent(stop.id)}/Arrivals`);
-    live[stop.id] = {ok: true, at: Date.now(), buses: a.map(b => ({route: b.lineName, dest: b.destinationName || b.towards || '', bus: b.vehicleId, due: Date.parse(b.expectedArrival)})).filter(b => b.due)};
-  } catch { live[stop.id] = {...(live[stop.id] || {buses: null}), ok: false}; }
+  for (let go = 0; go < 2; go++) {
+    try {
+      const a = await get(`${API}/StopPoint/${encodeURIComponent(stop.id)}/Arrivals`);
+      live[stop.id] = {ok: true, at: Date.now(), buses: a.map(b => ({route: b.lineName, dest: b.destinationName || b.towards || '', bus: b.vehicleId, due: Date.parse(b.expectedArrival)})).filter(b => b.due)};
+      return;
+    } catch { if (!go) await new Promise(r => setTimeout(r, 2500)); }
+  }
+  live[stop.id] = {...(live[stop.id] || {buses: null}), ok: false};
+}
+async function loadAll(list) {  // five at a time is easier on TfL than all at once
+  const queue = [...list];
+  await Promise.all(Array.from({length: 5}, async () => { while (queue.length) await load(queue.shift()); }));
 }
 
 async function refresh() {
   if (busy) { again = true; return; }
   sync(); busy = true; again = false; $('refresh').disabled = true;
-  await Promise.all([...onScreen(), ...changeStops()].map(load));
+  await loadAll([...onScreen(), ...changeStops()]);
   busy = false; $('refresh').disabled = false;
   draw(); loadTables(); loadWays();
   if (again) refresh();       // the tab changed while loading
@@ -437,13 +445,17 @@ async function loadWays() {
   if (fresh) refresh();       // now the change stops are known, get their live times
 }
 const metres = (a, b, c, d) => Math.hypot((a - c) * 111200, (b - d) * 69200);
-// The stop where you get off: the one chosen, or the one nearest the second bus. null = not known, false = the bus does not go near it.
+// The stop where you get off: the one chosen, or the one nearest the second bus. HERE = the two stops are together, or no ride is known.
+const HERE = ['', '', '', 0];
 function getOff(p) {
-  const w = ways[p.a + '|' + p.ar]; if (!w) return null;
-  if (p.off) { const x = w.stops.find(x => x[0] === p.off); if (x) return x; }
-  const to = library().find(b => b.id === p.b); if (!to?.lat) return false;
+  const w = ways[p.a + '|' + p.ar];
+  if (p.off === 'here') return HERE;
+  if (p.off) { const x = w?.stops.find(x => x[0] === p.off); if (x) return x; }
+  const at = id => library().find(b => b.id === id), from = at(p.a), to = at(p.b);
+  if (!to?.lat || (from?.lat && metres(from.lat, from.lon, to.lat, to.lon) < 400)) return HERE;
+  if (!w) return null;        // still loading
   const near = w.stops.map(x => [metres(x[4], x[5], to.lat, to.lon), x]).sort((a, b) => a[0] - b[0])[0];
-  return near && near[0] < 800 ? near[1] : false;
+  return near && near[0] < 800 ? near[1] : HERE;
 }
 const changeStops = () => gapMode !== 'real' ? [] : [...new Set(inTab().flatMap(g => g.pairs.map(p => getOff(p)?.[0])))]
   .filter(id => id && !onScreen().some(s => s.id === id)).map(id => ({id}));
@@ -455,8 +467,8 @@ function gapOf(p) {
   let from = first.due, rough = !first.live, list = coming(p.b, p.br, 40, now), gaps;
   if (gapMode === 'real') {
     const off = getOff(p); if (!off) return null;
-    const same = first.bus && live[off[0]]?.buses?.filter(b => b.bus === first.bus && b.route === p.ar && b.due > first.due).sort((a, b) => a.due - b.due)[0];
-    if (same) from = same.due; else { from += off[3] * 60000; rough = true; }
+    const same = off !== HERE && first.bus && live[off[0]]?.buses?.filter(b => b.bus === first.bus && b.route === p.ar && b.due > first.due).sort((a, b) => a.due - b.due)[0];
+    if (same) from = same.due; else if (off !== HERE) { from += off[3] * 60000; rough = true; }
     list = list.filter(b => b.due >= from);
     gaps = list.map(b => Math.floor((b.due - from) / 60000));
   } else {                    // the same whole minutes as the boxes show
@@ -785,14 +797,14 @@ function groupSheet(gid) {
     };
     wrap.append(busPick('First bus', p.a, p.ar, (id, r) => { p.a = id; p.ar = r; p.off = ''; }), busPick('Then catch', p.b, p.br, (id, r) => { p.b = id; p.br = r; p.off = ''; }));
     if (gapMode === 'real') {
-      const lab = el('label', '', 'Get off at'), sel = el('select'), way = ways[p.a + '|' + p.ar];
+      const lab = el('label', '', 'Ride to count'), sel = el('select'), way = ways[p.a + '|' + p.ar];
       if (!wayFresh(p.a + '|' + p.ar)) { getWay(p.a, p.ar).then(() => { if (sheet.contains(wrap)) paint(); }, () => { if (sheet.contains(wrap)) sel.firstChild.textContent = 'No signal. Try again later.'; }); }
-      const auto = getOff({...p, off: ''}), first = el('option', '', !way ? 'Loading stops' : auto ? `Nearest: ${auto[1]} ${auto[2]} (${auto[3]} min ride)` : 'Choose a stop'); first.value = '';
-      sel.append(first, ...(way?.stops || []).map(x => { const o = el('option', '', `${x[1]} ${x[2]} (${x[3]} min ride)`); o.value = x[0]; return o; }));
+      const auto = getOff({...p, off: ''}), first = el('option', '', !auto ? 'Loading stops' : auto === HERE ? 'Automatic: no ride' : `Automatic: ${auto[1]} ${auto[2]} (${auto[3]} min ride)`); first.value = '';
+      const none = el('option', '', 'No ride, I change here'); none.value = 'here';
+      sel.append(first, none, ...(way?.stops || []).map(x => { const o = el('option', '', `${x[1]} ${x[2]} (${x[3]} min ride)`); o.value = x[0]; return o; }));
       sel.value = p.off; if (sel.selectedIndex < 0) sel.value = '';
       sel.onchange = () => { p.off = sel.value; paint(); };
       lab.append(sel); wrap.append(lab);
-      if (way && !getOff(p)) wrap.append(el('p', 'warn', way.stops.length ? `The ${p.ar} does not stop near that second bus. Choose where you get off, or check the direction.` : `TfL gives no route details for the ${p.ar} here. Simple difference in Settings still works.`));
     }
     wrap.append(btn('Remove pair', () => { pairs.splice(pairs.indexOf(p), 1); paint(); }));
     return wrap;
@@ -828,8 +840,8 @@ function groupSheet(gid) {
 
 // ---------- Settings ----------
 $('settings').onclick = () => {
-  const modes = {real: ['Real change time', 'From when your first bus reaches the stop where you get off, to when the second bus leaves. Your ride is included.'],
-    simple: ['Simple difference', 'Just one number minus the other, such as 20 minus 14 = 6. Your ride is not included.']};
+  const modes = {simple: ['Simple difference', 'The minutes between your first bus and the very next second bus, such as 14 and 20 = 6.'],
+    real: ['Include my ride', 'For when the first box is where you get on. Adds the ride to your change stop before working out the gap.']};
   const box = el('div'); box.setAttribute('role', 'radiogroup'); box.setAttribute('aria-label', 'Time gap');
   for (const m in modes) {
     const b = el('button', 'pick'), tick = el('span', 'tick'), info = el('div');
@@ -860,7 +872,7 @@ function sayBackup() {
 }
 sayBackup();
 const two = n => String(n).padStart(2, '0');
-const backupText = (n, at) => JSON.stringify({busBoard: 1, number: n, saved: at, groups, temps, added, gone, gap: gapMode});
+const backupText = (n, at) => JSON.stringify({busBoard: 1, number: n, saved: at, groups, temps, added, gone, gapMode});
 
 $('backup').onclick = async () => {
   const n = lastBackup.n + 1, at = Date.now(), d = new Date(at);
@@ -881,7 +893,7 @@ function useBackup(raw) {     // returns a message when the backup cannot be use
   if (!g.length && !tm.length) return 'That is not a full bus board backup. Try another one.';
   sheet.close();
   change(() => { groups = g; temps = tm; added = cleanAdded(b.added); gone = cleanGone(b.gone); }, Number.isInteger(b.number) ? `Backup ${b.number} restored` : 'Backup restored');
-  if (b.gap) setGapMode(b.gap);
+  if (b.gapMode) setGapMode(b.gapMode);
   if (Number.isInteger(b.number) && b.number > lastBackup.n) noteBackup(b.number, Number(b.saved) || Date.now());   // carry on counting from here
   open(groups.some(x => x.cat === tab) ? tab : groups[0]?.cat || 'out'); refresh();
 }
