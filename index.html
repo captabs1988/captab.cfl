@@ -120,12 +120,13 @@ textarea{width:100%;height:110px;font:16px/1.3 monospace;color:inherit;backgroun
 .mins i{font-style:normal;font-weight:400;color:var(--soft)}
 .warn{color:var(--due);font-size:14px;margin:4px 0}
 footer{padding:14px 4px;font-size:13px;color:var(--soft)}
-/* ---------- Themes: html[data-theme] is light, dark or film; without it the page follows the phone ---------- */
+/* ---------- Themes: html[data-theme] is one of THEMES below; without it the page follows the phone ---------- */
 [data-theme=light],[data-theme=film]{color-scheme:light}
-[data-theme=dark]{color-scheme:dark}
+[data-theme=dark],[data-theme=cut],[data-theme=bar]{color-scheme:dark}
 .themes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .themes button{display:flex;flex-direction:column;gap:6px;padding:8px;border:2px solid var(--line);border-radius:12px;font-size:15px;text-align:left}
 .themes button[aria-checked=true]{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.themes h3{grid-column:1/-1;margin:6px 0 0}
 .swatch{display:block;width:100%;height:46px;border-radius:7px;border:1px solid #0003;padding:6px;background:linear-gradient(#1257b8 0 12px,transparent 0),var(--sw)}
 .swatch::after{content:"4, 12, 42";display:block;width:max-content;margin-top:11px;padding:0 6px;border-radius:4px;font:700 11px/16px system-ui,sans-serif;background:var(--card);color:var(--word2)}
 .swatch.auto{--sw:linear-gradient(100deg,#e4eefb 50%,#141414 50.5%);--card:#fff;--word2:#161616}
@@ -169,9 +170,60 @@ footer{padding:14px 4px;font-size:13px;color:var(--soft)}
 [data-theme=film] dialog[open]{animation:pop .28s cubic-bezier(.3,1.5,.5,1)}
 [data-theme=film] dialog::backdrop{background:#35203ca0}
 @keyframes pop{from{transform:scale(.92) translateY(14px)}}
-@media(prefers-reduced-motion:reduce){#ride{animation:none;transform:translateX(24px)}#bob,[data-theme=film] dialog[open]{animation:none}}
+
+/* Director's cut: clapperboard header, viewfinder corners, amber numbers */
+.swatch.cut{background:repeating-linear-gradient(115deg,#f4efe6 0 12px,#111 12px 24px) top/100% 11px no-repeat,#0c0c0c;--card:none;--word2:#ffc04d}
+[data-theme=cut]{--bg:#191817;--panel:#23211f;--ink:#f6f1e8;--soft:#b3aba0;--line:#45403a;--red:#c9202f;--tint:#191817}
+[data-theme=cut] [data-cat=out],[data-theme=cut][data-cat=out]{--tint:#12202f}
+[data-theme=cut] [data-cat=in],[data-theme=cut][data-cat=in]{--tint:#11251a}
+[data-theme=cut] [data-cat=any],[data-theme=cut][data-cat=any]{--tint:#221932}
+[data-theme=cut] body{background:#0c0c0c}
+[data-theme=cut] header{background:repeating-linear-gradient(115deg,#f4efe6 0 24px,#111 24px 48px) top/100% 16px no-repeat,#111;padding-top:28px;border-bottom:4px solid var(--tone)}
+[data-theme=cut] h1{font-size:19px;text-transform:uppercase;letter-spacing:1.5px}
+[data-theme=cut] #status::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%;background:#ff3b46;animation:rec 1.6s steps(2,jump-none) infinite}
+@keyframes rec{to{opacity:.25}}
+[data-theme=cut] nav{background:#0c0c0c}
+[data-theme=cut] :is(button,.group,.edit,.pairrow,.pick,.gname .names>b){border-radius:4px}
+[data-theme=cut] .group{border:1px solid var(--line)}
+[data-theme=cut] .stop{--c:linear-gradient(#cfc6b8,#cfc6b8);border:0;border-radius:0;padding:8px 7px;background:var(--c) 0 0/11px 2px,var(--c) 0 0/2px 11px,var(--c) 100% 0/11px 2px,var(--c) 100% 0/2px 11px,var(--c) 0 100%/11px 2px,var(--c) 0 100%/2px 11px,var(--c) 100% 100%/11px 2px,var(--c) 100% 100%/2px 11px,#0c0c0c;background-repeat:no-repeat}
+[data-theme=cut] .mins{color:#ffc04d}
+
+/* Last orders: bottle green, brass, dark wood and warm bulbs */
+.swatch.bar{background:radial-gradient(circle at 10px 6px,#ffe9b5 0 2px,#ffb84077 3px,transparent 6px) 0 0/20px 12px repeat-x,linear-gradient(#4a2415 0 12px,#d9a94a 0 14px,#0e2a21 0);--card:#0a1c16;--word2:#f3cf82}
+[data-theme=bar]{--bg:#0d211a;--panel:#143026;--ink:#fbf0da;--soft:#c2b795;--line:#5d5a3a;--red:#a3243b;--tint:#143026}
+[data-theme=bar] [data-cat=out],[data-theme=bar][data-cat=out]{--tint:#17324a}
+[data-theme=bar] [data-cat=in],[data-theme=bar][data-cat=in]{--tint:#1a4430}
+[data-theme=bar] [data-cat=any],[data-theme=bar][data-cat=any]{--tint:#38264d}
+[data-theme=bar] body{background:radial-gradient(120% 70% at 50% 0,#1d4636,#08150f) fixed #08150f}
+[data-theme=bar] header{background:radial-gradient(circle at 20px 9px,#fff3cf 0 3px,#ffb84088 4.5px,transparent 11px) 0 0/40px 22px repeat-x,linear-gradient(#54291a,#331709);padding-top:24px;border-bottom:3px solid #d9a94a}
+[data-theme=bar] h1{font:italic 700 24px/1.15 Georgia,"Times New Roman",serif;color:#ffe2a3;text-shadow:0 0 12px #ff9d2ecc}
+[data-theme=bar] header button{border-color:#d9a94a;color:#ffe2a3}
+[data-theme=bar] nav{background:#08150f;border-color:var(--line)}
+[data-theme=bar] .group{border:1px solid #d9a94a80;box-shadow:0 6px 16px #0007}
+[data-theme=bar] .stop{border-color:#d9a94a55}
+[data-theme=bar] .mins{color:#f8d58c}
+[data-theme=bar] dialog{border:1px solid #d9a94a80}
+
+/* Quick glance: the next bus is big, everything else steps back. Light or dark follows the phone. */
+.swatch.glance{background:light-dark(#fff,#141414);--card:none;--word2:light-dark(#161616,#f5f5f5)}
+.swatch.glance::after{content:"4 min";margin-top:3px;font-size:23px;line-height:28px}
+[data-theme=glance] .group{border-radius:14px;padding-bottom:8px}
+[data-theme=glance] .gname .names{font-size:17px}
+[data-theme=glance] .gap b{font-size:24px;line-height:1}
+[data-theme=glance] .stop{border-color:transparent;padding:7px}
+[data-theme=glance] .bus{padding:3px 0;font-size:12px;color:var(--soft)}
+[data-theme=glance] .route{font-size:15px}
+[data-theme=glance] .bus{flex-wrap:nowrap}
+[data-theme=glance] .route{min-width:30px}
+[data-theme=glance] .mins{font-size:0;font-weight:600;white-space:nowrap}
+[data-theme=glance] .mins>*{font-size:14px;margin-right:6px}
+[data-theme=glance] .mins>:nth-child(n+3){display:none}
+[data-theme=glance] .mins>:first-child{font-size:25px;line-height:1.05;font-weight:800;color:var(--ink);letter-spacing:-.5px}
+[data-theme=glance] .mins>i:first-child{font-weight:500}
+[data-theme=glance] footer{opacity:.85}
+@media(prefers-reduced-motion:reduce){[data-theme=cut] #status::before{animation:none}#ride{animation:none;transform:translateX(24px)}#bob,[data-theme=film] dialog[open]{animation:none}}
 </style>
-<script>try { const t = localStorage.getItem('my-bus-board-theme'); if (['light', 'dark', 'film'].includes(t)) document.documentElement.dataset.theme = t; } catch {}</script>
+<script>try { const t = localStorage.getItem('my-bus-board-theme'); if (['light', 'dark', 'film', 'cut', 'bar', 'glance'].includes(t)) document.documentElement.dataset.theme = t; } catch {}</script>
 </head>
 <body>
 <header><div class="top">
@@ -966,7 +1018,7 @@ function groupSheet(gid) {
 }
 
 // ---------- Themes ----------
-const THEMES = {auto: 'Match my phone', light: 'Light', dark: 'Dark', film: 'Animated film'};
+const THEMES = {auto: 'Match my phone', light: 'Light', dark: 'Dark', film: 'Animated film', cut: "Director's cut", bar: 'Last orders', glance: 'Quick glance'};
 const themeNow = () => document.documentElement.dataset.theme || 'auto';
 function setTheme(t) {
   if (t === 'auto' || !Object.hasOwn(THEMES, t)) { t = 'auto'; delete document.documentElement.dataset.theme; } else document.documentElement.dataset.theme = t;
@@ -975,7 +1027,8 @@ function setTheme(t) {
 function themePicker() {
   const box = el('div', 'themes'); box.setAttribute('role', 'radiogroup'); box.setAttribute('aria-label', 'Theme');
   for (const t in THEMES) {
-    const b = btn('', () => { setTheme(t); for (const x of box.children) x.setAttribute('aria-checked', x === b); });
+    if (t === 'cut') box.append(el('h3', '', 'Picked for Captabs'));
+    const b = btn('', () => { setTheme(t); for (const x of box.querySelectorAll('button')) x.setAttribute('aria-checked', x === b); });
     b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', themeNow() === t);
     const s = el('span', 'swatch ' + t); s.setAttribute('aria-hidden', 'true'); b.append(s, THEMES[t]); box.append(b);
   }
@@ -1172,7 +1225,7 @@ let last = Date.now();
 setInterval(() => { if (!document.hidden && Date.now() - last >= Math.max(REFRESH_SECONDS, (onScreen().length + changeStops().length) * 2.4) * 1000 - 500) { last = Date.now(); refresh(); } }, 5000);
 setInterval(() => { if (!document.hidden) draw(); }, 10000);
 // Phones keep an old copy of the page for a while, so look for a newer one and offer it.
-const VERSION = '2026-12-30.1';   // change this with every update
+const VERSION = '2026-12-30.2';   // change this with every update
 $('version').textContent = `Version ${VERSION}.`;
 let lookedAt = 0;
 async function lookForUpdate() {
